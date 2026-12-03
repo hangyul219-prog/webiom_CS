@@ -2880,8 +2880,35 @@ body{background:var(--bg);color:var(--ink);letter-spacing:-.011em;font-feature-s
 #homeApp .h-date,#homeApp .h-cap{color:var(--muted)}
 
 /* --- 떠 있는 창(팝업·모달·메뉴): 큰 모서리 + 부드러운 그림자 --- */
-#vocApp .v-pop,#vocApp .v-drop,#vocApp .v-modal,.ui-dlg,.font-pop,.sheet-pop,.more-menu-pop{border:0!important;border-radius:14px;box-shadow:var(--sh-3)}
+#vocApp .v-pop,#vocApp .v-modal,body .pk-pop,.ui-dlg,.font-pop,.sheet-pop,.more-menu-pop{border:0!important;border-radius:14px;box-shadow:var(--sh-3)}
 .ui-dlg-wrap{background:rgba(0,0,0,.28);backdrop-filter:blur(2px)}
+
+/* --- 분류 칩(제품정보·가격표 카테고리): 선택은 검정 대신 옅은 파랑 --- */
+.bigm-cats .hcat{border:0!important;background:var(--fill-2);color:var(--ink-2);box-shadow:none}
+.bigm-cats .hcat:hover{background:var(--fill)}
+.bigm-cats .hcat.on{background:var(--brand-soft)!important;color:var(--brand-ink)!important;font-weight:600}
+.bigm-cats .hcat.on .n,.bigm-cats .hcat.on small{background:transparent;color:var(--brand-ink)}
+.chip,#addFaqBtn{border-radius:var(--ui-r)!important}
+.bigm-cats{scrollbar-width:none}.bigm-cats::-webkit-scrollbar{display:none}
+
+/* --- 좁은 화면: 위쪽 메뉴를 테 있는 타일 대신 가벼운 회색 칸으로 --- */
+@media (max-width:1000px){
+  .side{border-right:0;border-bottom:1px solid var(--line)}
+  .side-link,.side-tools .help-trigger,.side-tools .sheet-trigger,.side-tools .font-trigger,.side-tools button{border:0!important;box-shadow:none!important}
+  .side-link:not(.on){background:var(--fill-2)}
+  .side-tools .help-trigger,.side-tools .sheet-trigger,.side-tools .font-trigger,.side-tools button{background:transparent}
+}
+
+/* --- 사진 넣는 칸: 그림자 대신 점선 칸 --- */
+#vocApp .v-drop{border:1.5px dashed var(--line-hover)!important;border-radius:var(--card-r);background:var(--surface-2);box-shadow:none}
+#vocApp .v-drop:hover{border-color:var(--brand)!important;background:var(--brand-soft)}
+
+/* --- 로그인 화면·알림: 같은 입력칸·버튼 --- */
+.auth-gate input{background:var(--fill-2);border:1px solid transparent!important;box-shadow:none}
+.auth-gate input:focus{background:var(--surface);border-color:var(--brand)!important;box-shadow:var(--ring)}
+.auth-gate .auth-login{background:var(--brand);border:0;border-radius:var(--ui-r);box-shadow:none}
+.auth-gate .auth-login:hover{background:var(--brand-hover)}
+#toast,#undoToast{border-radius:12px;background:rgba(29,29,31,.92);backdrop-filter:blur(12px);box-shadow:var(--sh-3)}
 
 @media (prefers-reduced-motion:reduce){.side-link,.chip,#vocApp .v-btn{transition:none}.chip:active,#vocApp .v-btn:active{transform:none}}
 </style>
