@@ -2794,7 +2794,9 @@ body{background:var(--bg);color:var(--ink);letter-spacing:-.011em;font-feature-s
 /* 장식 효과(커서 빛·물결·무지개 진행바)는 뺀다 */
 #glow,#fx,.ripple{display:none!important}
 #progress{height:2px;background:var(--brand)}
-:focus-visible{outline:0;box-shadow:var(--ring);border-radius:var(--ui-r)}
+/* 키보드 이동 표시: 그림자 대신 바깥 테(outline)라서 다른 그림자 규칙에 가려지지 않는다 */
+:focus-visible{outline:3px solid color-mix(in srgb,var(--brand) 50%,transparent)!important;outline-offset:1px}
+.search-box input:focus-visible,#vocApp .v-search input:focus-visible,#homeApp .h-search input:focus-visible,.auth-gate input:focus-visible,#vocApp .v-in:focus-visible,.ui-dlg-in:focus-visible{outline:0!important}
 
 /* 업무 화면(홈·VOC·반품·CRM)도 FAQ와 같은 회색 바탕 위에 흰 면을 올린다 */
 #vocApp,#vocApp .v-main{background:var(--bg)}
@@ -2929,7 +2931,38 @@ body{background:var(--bg);color:var(--ink);letter-spacing:-.011em;font-feature-s
 #retApp .r-memoby,#retApp .r-histby,#retApp tbody small,#retApp tbody td>span:not([class]){font-size:12.5px}
 #vocApp .v-save,#vocApp time{font-size:13px}
 
-@media (prefers-reduced-motion:reduce){.side-link,.chip,#vocApp .v-btn{transition:none}.chip:active,#vocApp .v-btn:active{transform:none}}
+/* --- VOC 목록 머리: 검색·버튼은 제목 줄 오른쪽으로, 보기 칩은 탭 줄 오른쪽으로 (표가 두 줄 위에서 시작)
+   ':not(#retApp)…'는 반품·CRM·홈 화면이 VOC 규칙을 복사할 때 이 규칙만 빠지게 하는 장치 --- */
+@media (min-width:1001px){
+  .content>#vocApp:not(#retApp):not(#crmApp):not(#homeApp) .v-list-page>.v-title-row{position:absolute;top:28px;right:47px;z-index:3;margin:0;width:auto}
+  .content>#vocApp:not(#retApp):not(#crmApp):not(#homeApp) .v-main:has(>.v-list-page){position:static}
+  .content>#vocApp:not(#retApp):not(#crmApp):not(#homeApp) .v-list-page{display:flex;flex-wrap:wrap;align-items:center;column-gap:12px}
+  .content>#vocApp:not(#retApp):not(#crmApp):not(#homeApp) .v-list-page>*{flex:1 1 100%;min-width:0}
+  .content>#vocApp:not(#retApp):not(#crmApp):not(#homeApp) .v-list-page>div:has(>.v-tabs){flex:0 0 auto;order:-2;max-width:100%}
+  .content>#vocApp:not(#retApp):not(#crmApp):not(#homeApp) .v-list-page>div:has(>.v-tabs) .v-tabs{margin-bottom:0}
+  .content>#vocApp:not(#retApp):not(#crmApp):not(#homeApp) .v-list-page>div:has(>.v-views){flex:1 1 0;order:-1;display:flex;justify-content:flex-end}
+  .content>#vocApp:not(#retApp):not(#crmApp):not(#homeApp) .v-list-page>.v-filters{margin-top:10px}
+  .content>#vocApp:not(#retApp):not(#crmApp):not(#homeApp) .v-list-page>.v-filters{flex-wrap:nowrap}
+  .content>#vocApp:not(#retApp):not(#crmApp):not(#homeApp) .v-list-page>.v-filters>.v-filter{flex:0 1 auto;min-width:88px}
+  .content>#vocApp:not(#retApp):not(#crmApp):not(#homeApp) .v-list-page>.v-filters>.tk-btn{margin-left:auto;flex:none}
+  .content>#vocApp:not(#retApp):not(#crmApp):not(#homeApp) .v-list-page>.v-filters>.v-check,.content>#vocApp:not(#retApp):not(#crmApp):not(#homeApp) .v-list-page>.v-filters>.v-link{flex:none;white-space:nowrap}
+}
+
+/* --- 반응: 마우스 올림·누름이 모든 컨트롤에서 같은 속도·같은 정도로 --- */
+.chip,.side-link,.v-tab,#vocApp .v-btn,#vocApp .v-nav,#vocApp .v-filter,.faq,.manual-card,#homeApp .h-tile,#homeApp .h-list>button,.bigm-cats .hcat,.q{transition:background-color .12s ease,box-shadow .16s ease,color .12s ease,transform .1s ease}
+.side-link:active,.v-tab:active,#vocApp .v-nav:active,.bigm-cats .hcat:active,#homeApp .h-list>button:active{transform:scale(.98)}
+.faq:active,.manual-card:active,#homeApp .h-tile:active{transform:scale(.99)}
+#vocApp .v-nav:hover,#homeApp .h-list>button:hover{background:var(--fill-2)}
+
+/* --- 빈 화면·결과 없음: 같은 크기·색, 제목은 조금 크게 --- */
+#vocApp .v-blank{padding:56px 16px;color:var(--muted);font-size:13.5px;line-height:1.6}
+#vocApp .v-blank b{font-size:17px;font-weight:600;letter-spacing:-.016em;margin-bottom:4px;color:var(--ink)}
+#vocApp .v-none,.xt-empty,.sheet-empty,.pk-empty,#homeApp .h-empty,.us-empty,.tr-empty,.cp-empty{color:var(--muted);font-size:13px}
+
+/* --- 홈 막대그래프: 숫자·날짜 글씨를 읽히게 --- */
+#homeApp .h-bar s,#homeApp .h-bar em{font-size:11.5px!important;white-space:nowrap}
+
+@media (prefers-reduced-motion:reduce){.chip,.side-link,.v-tab,#vocApp .v-btn,#vocApp .v-nav,#vocApp .v-filter,.faq,.manual-card,#homeApp .h-tile,#homeApp .h-list>button,.bigm-cats .hcat,.q{transition:none}*:active{transform:none!important}}
 </style>
 <script>/* 화면을 열 때 나중에 붙는 스타일(반품·CRM·홈·표 도구)보다 이 스타일이 늘 뒤에 오게 한다 */
 new MutationObserver(()=>{const s=document.getElementById("appleSkin");if(s&&s!==document.head.lastElementChild)document.head.appendChild(s);}).observe(document.head,{childList:true});</script>
@@ -10599,7 +10632,7 @@ function openPop(anchor,cfg){
     pop.shown=opts.filter(o=>!q||o.toLowerCase().includes(q));
     if(!cfg.multi&&!cfg.required&&cfg.value&&!q)pop.shown=["",...pop.shown];
     pop.cur=Math.min(pop.cur,Math.max(0,pop.shown.length-1));
-    listEl.innerHTML=pop.shown.length?pop.shown.map((o,i)=>`<button type="button" class="v-opt${i===pop.cur?" cur":""}${/\(단종\)$/.test(o)?" gone":""}" role="option" aria-selected="${isOn(o)}" data-i="${i}">${o===""?'<span class="v-empty">선택 해제</span>':(cfg.fmt?cfg.fmt(o):esc(o))}${isOn(o)?'<span class="ck">✓</span>':""}</button>`).join(""):'<div class="v-none">결과 없음</div>';
+    listEl.innerHTML=pop.shown.length?pop.shown.map((o,i)=>`<button type="button" class="v-opt${i===pop.cur?" cur":""}${/\(단종\)$/.test(o)?" gone":""}" role="option" aria-selected="${isOn(o)}" data-i="${i}">${o===""?'<span class="v-empty">선택 해제</span>':(cfg.fmt?cfg.fmt(o):esc(o))}${isOn(o)?'<span class="ck">✓</span>':""}</button>`).join(""):'<div class="v-none">찾는 항목이 없습니다</div>';
     const c=listEl.querySelector(".cur");if(c)c.scrollIntoView({block:"nearest"});
   };
   pop.pick=i=>{
@@ -13851,7 +13884,7 @@ function draw(){
     ${todoTile}
     ${tile("h-big"+(R&&R.mAged?" h-hot":""),"ret",`<span>이번 달 반품 미처리</span><b data-n="${R?R.mTodo:""}">${num(R&&R.mTodo)}<small>건</small>${R?`<em class="h-all">전체 미처리 ${num(R.todo)}건</em>`:""}</b>
       <div class="h-foot">${R?(R.mAged?`<span class="v-pill t-red">${R.aging}일 넘음 ${num(R.mAged)}건</span> `:"급한 반품 없음 · ")+`이번 달 반품 ${num(R.month)}건`:"불러오는 중…"}</div>
-      <div class="h-cap">이번 달 날짜별 반품 건수</div><div class="h-chart" style="grid-template-columns:repeat(${days.length||1},minmax(0,1fr))" role="img" aria-label="이번 달 날짜별 반품 건수">${days.map(([d,n],k)=>`<div class="h-bar${d===today?" today":""}" title="${d.slice(5).replace("-","/")} 반품 ${n}건"><s>${n||""}</s><span><i style="height:${n?Math.max(4,Math.round(n/max*100)):0}%;--i:${k}"></i></span><em>${Number(d.slice(8))}</em></div>`).join("")}</div>`,"이번 달 반품 미처리 보기")}
+      <div class="h-cap">${Number(today.slice(5,7))}월 날짜별 반품 건수</div><div class="h-chart" style="grid-template-columns:repeat(${days.length||1},minmax(0,1fr))" role="img" aria-label="이번 달 날짜별 반품 건수">${days.map(([d,n],k)=>{const dd=Number(d.slice(8)),lab=d===today?"오늘":(days.length<=10||dd===1||dd%7===1?dd+"일":"");/* 날이 많으면 1·8·15·22·29일과 오늘만 적어 겹치지 않게 */return `<div class="h-bar${d===today?" today":""}" title="${d.slice(5).replace("-","/")} 반품 ${n}건"><s>${n&&(days.length<=15||d===today||n===max)?n:""}</s><span><i style="height:${n?Math.max(4,Math.round(n/max*100)):0}%;--i:${k}"></i></span><em>${lab}</em></div>`;}).join("")}</div>`,"이번 달 반품 미처리 보기")}
     ${tile(R&&R.sb?"h-hot":"","sb",`<span>사방넷 반품처리</span><b data-n="${R?R.sb:""}">${num(R&&R.sb)}<small>건 남음</small></b><div class="h-foot">처리완료 중 · 홈쇼핑 제외</div>`,"사방넷 반품처리 안 한 건 보기")}
     ${tile("","pend",`<span>확인중 · 비용처리 예정</span><b data-n="${R?R.pending:""}">${num(R&&R.pending)}<small>건</small></b><div class="h-foot">사유 확인이 필요한 반품</div>`,"확인중 반품 보기")}
     ${tile("h-wide","voc",`<span>이번 달 VOC</span><b data-n="${vMonth?vMonth.length:""}">${num(vMonth&&vMonth.length)}<small>건</small></b><div class="h-foot">${voc?`오늘 접수 ${num(vToday)}건 · ${vMajor?`<span class="v-pill t-red">중대클레임 ${num(vMajor)}건</span>`:"중대클레임 없음"}`:"불러오는 중…"}</div>`,"VOC 관리대장 열기")}
