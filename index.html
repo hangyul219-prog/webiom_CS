@@ -2762,6 +2762,131 @@ textarea.v-in{display:block;resize:none;overflow:hidden;min-height:82px;backgrou
 @keyframes uiDlgFade{from{opacity:0}to{opacity:1}}
 @media (prefers-reduced-motion:reduce){.ui-dlg-wrap{animation:none}}
 </style>
+<style id="appleSkin">
+/* ===== 화면 다듬기 (Apple 톤) =====
+   원칙: 회색 바탕 위에 흰 면을 올리고, 선은 얇게, 강조색은 시스템 파랑 하나만 쓴다.
+   기능·배치·글꼴 선택(화면 설정)은 그대로 두고 색·면·컨트롤 모양만 바꾼다. */
+:root,:root[data-theme="light"]{
+  --bg:#f5f5f7;--surface:#fff;--surface-2:#fbfbfd;
+  --ink:#1d1d1f;--ink-2:#424245;--muted:#6e6e73;
+  --line:#e3e3e8;--line-2:#f0f0f3;--line-hover:#d2d2d7;
+  --brand:#0071e3;--brand-hover:#0077ed;--brand-soft:#e8f1fc;--brand-line:#b3d3f6;--brand-ink:#0066cc;
+  --ok:#248a3d;--danger:#d70015;
+  --fill:rgba(118,118,128,.12);--fill-2:rgba(118,118,128,.08);
+  --hair:0 0 0 .5px rgba(0,0,0,.08);
+  --ring:0 0 0 4px rgba(0,113,227,.2);
+  --sh-1:0 1px 2px rgba(0,0,0,.04);
+  --sh-2:0 4px 16px rgba(0,0,0,.07),0 0 0 .5px rgba(0,0,0,.05);
+  --sh-3:0 24px 64px -12px rgba(0,0,0,.24),0 0 0 .5px rgba(0,0,0,.08);
+  --ui-r:8px;--card-r:12px;
+}
+:root[data-theme="dark"]{
+  --bg:#000;--surface:#1c1c1e;--surface-2:#161618;
+  --ink:#f5f5f7;--ink-2:#d1d1d6;--muted:#98989d;
+  --line:#38383a;--line-2:#2c2c2e;--line-hover:#48484a;
+  --brand:#0a84ff;--brand-hover:#409cff;--brand-soft:rgba(10,132,255,.16);--brand-line:#1f5fa3;--brand-ink:#64b0ff;
+  --ok:#30d158;--danger:#ff453a;
+  --fill:rgba(118,118,128,.24);--fill-2:rgba(118,118,128,.16);
+  --hair:0 0 0 .5px rgba(255,255,255,.1);
+  --ring:0 0 0 4px rgba(10,132,255,.32);
+}
+body{background:var(--bg);color:var(--ink);letter-spacing:-.011em;font-feature-settings:"tnum" 0}
+/* 장식 효과(커서 빛·물결·무지개 진행바)는 뺀다 */
+#glow,#fx,.ripple{display:none!important}
+#progress{height:2px;background:var(--brand)}
+:focus-visible{outline:0;box-shadow:var(--ring);border-radius:var(--ui-r)}
+
+/* 업무 화면(홈·VOC·반품·CRM)도 FAQ와 같은 회색 바탕 위에 흰 면을 올린다 */
+#vocApp,#vocApp .v-main{background:var(--bg)}
+#vocApp .v-side{background:transparent}
+
+/* --- 왼쪽 메뉴: 거의 흰 면 + 얇은 선, 선택은 옅은 회색 채움 --- */
+.side{background:var(--surface-2);border-right:1px solid var(--line)}
+.side-brand b{letter-spacing:-.02em}
+.side-link{height:32px;padding:0 10px;border-radius:var(--ui-r);color:var(--ink-2);font-weight:500;transition:background-color .12s}
+.side-link:not(.on):hover{background:var(--fill-2)}
+.side-link.on{background:var(--fill);color:var(--ink);font-weight:600;box-shadow:none}
+.side-link.on svg,.side-link.on .ic-svg{color:var(--brand)}
+.side .cats .cat,.side .hcat{border-radius:var(--ui-r)}
+.side .cats .cat.on,.side .hcat.on{background:var(--fill);color:var(--ink)}
+
+/* --- 위쪽 머리줄: 반투명 + 흐림, 큰 제목 --- */
+.topbar,:root[data-theme="light"] .topbar{background:color-mix(in srgb,var(--bg) 82%,transparent);backdrop-filter:saturate(180%) blur(20px);-webkit-backdrop-filter:saturate(180%) blur(20px);border-bottom:1px solid transparent}
+.meta-title,#vocApp .v-title,#homeApp .h-hello{font-size:26px!important;font-weight:700;letter-spacing:-.022em;line-height:1.2}
+.meta-sub{color:var(--muted)}
+
+/* --- 입력칸: iOS 검색창처럼 회색 채움, 포커스 때만 흰 바탕 + 파란 테 --- */
+.search-box,.search-row .search-box,#vocApp .v-search{background:var(--fill-2);border:1px solid transparent!important;box-shadow:none}
+.search-box:focus-within,.search-row .search-box:focus-within,#vocApp .v-search:focus-within{background:var(--surface);border-color:var(--brand)!important;box-shadow:var(--ring)}
+
+/* --- 버튼: 주요 1개만 파랑, 나머지는 흰 버튼(얇은 테) --- */
+.chip:not(.primary),#vocApp .v-btn:not(.primary):not(.danger){background:var(--surface);border:0!important;box-shadow:0 0 0 .5px rgba(0,0,0,.14),0 1px 1px rgba(0,0,0,.04);color:var(--ink)}
+:root[data-theme="dark"] .chip:not(.primary),:root[data-theme="dark"] #vocApp .v-btn:not(.primary):not(.danger){background:var(--line-2);box-shadow:var(--hair)}
+.chip:not(.primary):hover,#vocApp .v-btn:not(.primary):not(.danger):hover{background:var(--surface-2)}
+.chip.primary,#addFaqBtn,#vocApp .v-btn.primary{background:var(--brand);border-color:var(--brand)!important;color:#fff;box-shadow:none;font-weight:600}
+.chip.primary:hover,#addFaqBtn:hover,#vocApp .v-btn.primary:hover{background:var(--brand-hover)}
+.chip:active,#vocApp .v-btn:active{transform:scale(.98)}
+
+/* --- 탭: 밑줄 탭 → 회색 판 위 흰 조각(세그먼트) --- */
+.v-tabs,#vocApp .v-tabs{display:inline-flex;gap:2px;padding:2px;margin-bottom:12px;border:0;border-radius:9px;background:var(--fill-2);max-width:100%}
+.v-tab,#vocApp .v-tab{height:28px;padding:0 12px;border:0!important;border-radius:7px;margin:0;color:var(--ink-2);font-size:13px;font-weight:500;display:inline-flex;align-items:center}
+.v-tab:hover,#vocApp .v-tab:hover{color:var(--ink);background:rgba(255,255,255,.5)}
+.v-tab.on,#vocApp .v-tab.on{background:var(--surface);color:var(--ink);font-weight:600;box-shadow:0 1px 3px rgba(0,0,0,.1),0 0 0 .5px rgba(0,0,0,.04)}
+:root[data-theme="dark"] .v-tab.on,:root[data-theme="dark"] #vocApp .v-tab.on{background:#636366}
+/* 탭 줄 안의 동작 버튼(수정기록 등)은 탭처럼 보이지 않게 글자 버튼으로 */
+#vocApp .v-tabs .v-btn:not(.primary){height:28px;background:transparent!important;box-shadow:none!important;color:var(--brand-ink);font-weight:500}
+#vocApp .v-tabs .v-btn:not(.primary):hover{background:rgba(255,255,255,.5)!important}
+.v-tab small{color:var(--muted);font-variant-numeric:tabular-nums}
+
+/* --- 필터: 둥근 알약 대신 같은 높이의 회색 칸 --- */
+#vocApp .v-filter{height:30px;border:0!important;border-radius:var(--ui-r);background-color:var(--fill-2);color:var(--ink-2)}
+#vocApp .v-filter:hover{background-color:var(--fill)}
+
+/* --- 표: 흰 시트 위 얇은 가로줄, 세로줄 없음, 숫자는 자릿수 맞춤 --- */
+#vocApp .v-table-wrap{background:var(--surface);border:0!important;border-radius:var(--card-r);box-shadow:var(--hair)}
+#vocApp .v-table{font-variant-numeric:tabular-nums}
+#vocApp .v-table th{background:color-mix(in srgb,var(--surface) 92%,transparent);backdrop-filter:blur(12px);color:var(--muted);font-size:12px;font-weight:600;letter-spacing:0;border-bottom:1px solid var(--line)!important;border-right:0!important}
+#vocApp .v-table td{border-right:0!important;border-bottom:1px solid var(--line-2)!important}
+#vocApp .v-table tbody tr:hover>td{background:var(--fill-2)}
+#vocApp .v-table tr.sel>td,#vocApp .v-table tr.on>td{background:var(--brand-soft)}
+#vocApp .v-code{color:var(--ink);font-weight:600}
+
+/* --- 상세 화면: 속성 목록을 흰 묶음 카드 하나로(설정 앱처럼), 구역 제목은 작은 회색 글씨 --- */
+#vocApp .v-props{padding:4px 18px 14px;background:var(--surface);border-radius:var(--card-r);box-shadow:var(--hair)}
+#vocApp .v-psec{margin-top:6px;padding-top:12px;border-top:1px solid var(--line-2);color:var(--muted);font-size:12px;font-weight:600}
+#vocApp .v-psec:first-child{margin-top:0;border-top:0}
+#vocApp .v-dside>*,#vocApp .v-panel{border:0!important;border-radius:var(--card-r);box-shadow:var(--hair)}
+
+/* --- 상태 표시: 모서리 6px의 옅은 색 칸 --- */
+#vocApp .v-pill{border-radius:6px;font-weight:500;padding:1px 7px}
+
+/* --- FAQ 카드: 회색 바탕 위 흰 카드, 테 없이 아주 얇은 그림자 --- */
+.cat-block:not(.home-sec) .faq,.home-sec .faq,.manual-card,.quick-block .faq{background:var(--surface);border:0!important;border-radius:10px;box-shadow:var(--hair)}
+.cat-block:not(.home-sec) .faq:hover,.home-sec .faq:hover,.manual-card:hover{background:var(--surface);box-shadow:var(--sh-2)}
+.home-sec,.quick-block{background:transparent!important;border:0;box-shadow:none}
+.home-sec .sec-head,.cat-block.open .sec-head,.cat-block.open .cat-head{padding:6px 2px;border:0!important;background:none}
+.sec-head h2,.cat-head h2{font-size:17px;font-weight:600;letter-spacing:-.016em}
+.sec-head .n,.cat-head .n,.chip .n{background:var(--fill-2);color:var(--muted);border-radius:6px;font-variant-numeric:tabular-nums}
+
+/* --- 제품정보·가격표: 접힌 줄을 하나의 흰 목록으로 --- */
+.pcat,.po-cat,.cat-block:not(.open):not(.home-sec){border:0!important;border-radius:var(--card-r)!important;background:var(--surface);box-shadow:var(--hair)}
+
+/* --- 홈: 타일은 흰 면 + 큰 숫자, 통합 검색은 흰 칸(Spotlight처럼) --- */
+#homeApp .h-search{background:var(--surface);border:0!important;border-radius:12px;box-shadow:var(--hair),0 1px 2px rgba(0,0,0,.04)}
+#homeApp .h-search:focus-within{box-shadow:0 0 0 1px var(--brand),var(--ring)}
+#homeApp .h-tile{background:var(--surface);border:0!important;border-radius:16px;box-shadow:var(--hair)}
+#homeApp .h-tile:hover{box-shadow:var(--sh-2)}
+#homeApp .h-big{letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+#homeApp .h-date,#homeApp .h-cap{color:var(--muted)}
+
+/* --- 떠 있는 창(팝업·모달·메뉴): 큰 모서리 + 부드러운 그림자 --- */
+#vocApp .v-pop,#vocApp .v-drop,#vocApp .v-modal,.ui-dlg,.font-pop,.sheet-pop,.more-menu-pop{border:0!important;border-radius:14px;box-shadow:var(--sh-3)}
+.ui-dlg-wrap{background:rgba(0,0,0,.28);backdrop-filter:blur(2px)}
+
+@media (prefers-reduced-motion:reduce){.side-link,.chip,#vocApp .v-btn{transition:none}.chip:active,#vocApp .v-btn:active{transform:none}}
+</style>
+<script>/* 화면을 열 때 나중에 붙는 스타일(반품·CRM·홈·표 도구)보다 이 스타일이 늘 뒤에 오게 한다 */
+new MutationObserver(()=>{const s=document.getElementById("appleSkin");if(s&&s!==document.head.lastElementChild)document.head.appendChild(s);}).observe(document.head,{childList:true});</script>
 </head>
 <body class="auth-locked">
 
