@@ -2768,7 +2768,7 @@ textarea.v-in{display:block;resize:none;overflow:hidden;min-height:82px;backgrou
    기능·배치·글꼴 선택(화면 설정)은 그대로 두고 색·면·컨트롤 모양만 바꾼다. */
 :root,:root[data-theme="light"]{
   --bg:#f5f5f7;--surface:#fff;--surface-2:#fbfbfd;
-  --ink:#1d1d1f;--ink-2:#424245;--muted:#6e6e73;
+  --ink:#1d1d1f;--ink-2:#3a3a3c;--muted:#636366;
   --line:#e3e3e8;--line-2:#f0f0f3;--line-hover:#d2d2d7;
   --brand:#0071e3;--brand-hover:#0077ed;--brand-soft:#e8f1fc;--brand-line:#b3d3f6;--brand-ink:#0066cc;
   --ok:#248a3d;--danger:#d70015;
@@ -2782,7 +2782,7 @@ textarea.v-in{display:block;resize:none;overflow:hidden;min-height:82px;backgrou
 }
 :root[data-theme="dark"]{
   --bg:#000;--surface:#1c1c1e;--surface-2:#161618;
-  --ink:#f5f5f7;--ink-2:#d1d1d6;--muted:#98989d;
+  --ink:#f5f5f7;--ink-2:#d1d1d6;--muted:#a1a1a6;
   --line:#38383a;--line-2:#2c2c2e;--line-hover:#48484a;
   --brand:#0a84ff;--brand-hover:#409cff;--brand-soft:rgba(10,132,255,.16);--brand-line:#1f5fa3;--brand-ink:#64b0ff;
   --ok:#30d158;--danger:#ff453a;
@@ -2909,6 +2909,25 @@ body{background:var(--bg);color:var(--ink);letter-spacing:-.011em;font-feature-s
 .auth-gate .auth-login{background:var(--brand);border:0;border-radius:var(--ui-r);box-shadow:none}
 .auth-gate .auth-login:hover{background:var(--brand-hover)}
 #toast,#undoToast{border-radius:12px;background:rgba(29,29,31,.92);backdrop-filter:blur(12px);box-shadow:var(--sh-3)}
+
+/* --- VOC 상세: 넓은 화면에서 속성은 한 줄에 두 쌍씩, 상세내용(타임라인)은 가로 전체로 --- */
+@media (min-width:1320px){
+  #vocApp .v-dgrid{grid-template-columns:minmax(0,1fr) 340px}
+  #vocApp .v-props{grid-template-columns:max-content minmax(0,1fr) max-content minmax(0,1fr);column-gap:14px}
+  #vocApp .v-pl{white-space:nowrap}
+  #vocApp .v-psec{grid-column:1/-1}
+  #vocApp .v-pl:has(+.v-pv.top){grid-column:1;align-self:start;padding-top:8px}
+  #vocApp .v-pv.top{grid-column:2/-1}
+  #vocApp .v-pv.top textarea{min-height:320px}
+}
+
+/* --- 작은 회색 글씨: 읽히는 크기로 (오래 봐도 덜 피곤하게) --- */
+#homeApp .h-meta,#homeApp .h-foot,#homeApp .h-cap{font-size:13px!important}
+#vocApp .v-psec,#vocApp .v-table th,.cats .n,.side-label,.cat-section{font-size:12.5px}
+#vocApp .v-tab small{font-size:12px}
+#retApp .r-copy{font-size:13px!important}
+#retApp .r-memoby,#retApp .r-histby,#retApp tbody small,#retApp tbody td>span:not([class]){font-size:12.5px}
+#vocApp .v-save,#vocApp time{font-size:13px}
 
 @media (prefers-reduced-motion:reduce){.side-link,.chip,#vocApp .v-btn{transition:none}.chip:active,#vocApp .v-btn:active{transform:none}}
 </style>
