@@ -2919,28 +2919,51 @@ body{background:var(--bg);color:var(--ink);letter-spacing:-.011em;font-feature-s
 :root[data-theme="dark"] .auth-gate .auth-bgblob.b1{background:radial-gradient(closest-side,rgba(10,132,255,.3),rgba(10,132,255,0))}
 :root[data-theme="dark"] .auth-gate .auth-bgblob.b2{background:radial-gradient(closest-side,rgba(64,200,224,.2),rgba(64,200,224,0))}
 
-.auth-gate .auth-card{width:min(392px,100%);padding:40px 34px 26px;border:0;border-radius:22px;background:color-mix(in srgb,var(--surface) 94%,transparent);backdrop-filter:none;box-shadow:0 0 0 .5px rgba(0,0,0,.07),0 2px 6px rgba(0,0,0,.03),0 36px 90px -24px rgba(0,30,80,.22);transform:rotateX(calc(var(--py) * -2.5deg)) rotateY(calc(var(--px) * 2.5deg));transition:transform .5s cubic-bezier(.2,.7,.2,1);animation:authIn .7s cubic-bezier(.2,.7,.2,1) both}
-:root[data-theme="dark"] .auth-gate .auth-card{box-shadow:0 0 0 .5px rgba(255,255,255,.1),0 36px 90px -24px rgba(0,0,0,.7)}
-/* 카드 안 빛: 마우스가 있는 자리만 아주 옅게 밝아진다 */
-.auth-gate .auth-card::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:radial-gradient(360px circle at var(--cx,50%) var(--cy,0%),rgba(0,113,227,.06),rgba(0,113,227,0) 65%);opacity:var(--spot,0);transition:opacity .35s ease}
-@keyframes authIn{from{opacity:0;transform:translateY(14px) scale(.985)}}
-.auth-gate .auth-logo{margin-bottom:18px}
-.auth-gate .auth-logo .brand-mark{width:54px;height:54px;border-radius:15px;font-size:24px;background:linear-gradient(160deg,#2f8cff,#0060df);box-shadow:0 8px 20px -6px rgba(0,96,223,.55),inset 0 1px 0 rgba(255,255,255,.25)}
-.auth-gate .auth-title{font-size:24px;font-weight:700;letter-spacing:-.025em;color:var(--ink)}
-.auth-gate .auth-copy{margin:8px 0 26px;color:var(--muted);font-size:13.5px;font-weight:400;line-height:1.55}
-.auth-gate .auth-form{gap:10px}
-.auth-gate .auth-field{height:46px;padding:0 14px;border:1px solid transparent;border-radius:11px;background:var(--fill-2);box-shadow:none;transition:background-color .15s ease,border-color .15s ease,box-shadow .15s ease}
-.auth-gate .auth-field:focus-within{background:var(--surface);border-color:var(--brand);box-shadow:var(--ring);transform:none}
+/* 로그인: 카드 없이 화면 한가운데. 아이디·비밀번호는 위아래로 붙은 칸 하나, 버튼은 비밀번호 칸 안 동그란 화살표 */
+.auth-gate .auth-card{width:min(340px,100%);padding:0;border:0;border-radius:0;background:transparent;backdrop-filter:none;box-shadow:none;text-align:center;animation:authIn .7s cubic-bezier(.2,.7,.2,1) both}
+@keyframes authIn{from{opacity:0;transform:translateY(14px)}}
+.auth-gate .auth-logo{margin-bottom:20px}
+.auth-gate .auth-logo .brand-mark{width:64px;height:64px;border-radius:18px;font-size:28px;background:linear-gradient(160deg,#2f8cff,#0060df);box-shadow:0 10px 24px -8px rgba(0,96,223,.6),inset 0 1px 0 rgba(255,255,255,.25)}
+.auth-gate .auth-title{font-size:28px;font-weight:700;letter-spacing:-.028em;line-height:1.15;color:var(--ink)}
+.auth-gate .auth-copy{margin:8px 0 28px;color:var(--muted);font-size:14px;font-weight:400;line-height:1.5}
+.auth-gate .auth-form{position:relative;gap:0;border-radius:12px;background:var(--surface);box-shadow:0 0 0 .5px rgba(0,0,0,.14),0 1px 2px rgba(0,0,0,.05),0 12px 32px -16px rgba(0,30,80,.25);text-align:left}
+:root[data-theme="dark"] .auth-gate .auth-form{background:#1c1c1e;box-shadow:0 0 0 .5px rgba(255,255,255,.14),0 12px 32px -16px rgba(0,0,0,.8)}
+.auth-gate .auth-field{position:relative;height:52px;padding:0 16px;gap:10px;border:0!important;border-radius:0;background:transparent;box-shadow:none;transition:box-shadow .15s ease}
+.auth-gate .auth-field+.auth-field::before{content:"";position:absolute;left:16px;right:0;top:0;height:1px;background:var(--line)}
+.auth-gate .auth-field:first-of-type{border-radius:12px 12px 0 0}
+.auth-gate .auth-field:last-of-type{border-radius:0 0 12px 12px;padding-right:56px}
+.auth-gate .auth-field:focus-within{z-index:1;background:transparent;box-shadow:0 0 0 2px var(--brand),var(--ring);transform:none}
 .auth-gate .auth-field .aic{color:var(--muted);transition:color .15s ease}
 .auth-gate .auth-field:focus-within .aic{color:var(--brand)}
-.auth-gate .auth-field input,.auth-gate input{background:transparent;border:0!important;box-shadow:none;font-size:15px;font-weight:500;color:var(--ink)}
-.auth-gate .auth-field input::placeholder{color:color-mix(in srgb,var(--muted) 75%,transparent)}
-.auth-gate .auth-login{height:46px;margin-top:6px;border:0;border-radius:11px;background:var(--brand);font-size:15px;font-weight:600;letter-spacing:0;box-shadow:none;transition:background-color .15s ease,transform .1s ease}
+.auth-gate .auth-field input,.auth-gate input{background:transparent;border:0!important;box-shadow:none;font-size:16px;font-weight:400;color:var(--ink)}
+.auth-gate .auth-field input::placeholder{color:color-mix(in srgb,var(--muted) 80%,transparent)}
+/* 로그인 버튼: 글자는 화면 읽기용으로 남기고 보이는 건 화살표 동그라미 (로그인 중이면 도는 표시) */
+.auth-gate .auth-login{position:absolute;right:10px;bottom:10px;z-index:2;width:32px;height:32px;margin:0;padding:0;border:0;border-radius:50%;background:var(--brand);color:transparent;font-size:0;box-shadow:none;transition:background-color .15s ease,transform .1s ease,opacity .15s ease}
+.auth-gate .auth-login::before{content:"";position:absolute;inset:0;margin:auto;width:16px;height:16px;background:#fff;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12h14M13 6l6 6-6 6'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12h14M13 6l6 6-6 6'/%3E%3C/svg%3E") center/contain no-repeat}
 .auth-gate .auth-login:hover{background:var(--brand-hover);filter:none;transform:none;box-shadow:none}
-.auth-gate .auth-login:active{transform:scale(.985)}
-.auth-gate .auth-msg{margin-top:10px;font-size:12.5px;font-weight:500}
-.auth-gate .auth-foot{margin-top:8px;color:var(--muted);font-size:11.5px;font-weight:400;line-height:1.55}
-@media (prefers-reduced-motion:reduce){.auth-gate .auth-bgblob,.auth-gate::before,.auth-gate .auth-card{animation:none!important;translate:none!important;transform:none!important}}
+.auth-gate .auth-login:active{transform:scale(.92)}
+.auth-gate .auth-login:disabled{opacity:1;cursor:wait}
+.auth-gate .auth-login:disabled::before{width:16px;height:16px;-webkit-mask:none;mask:none;background:transparent;border:2px solid rgba(255,255,255,.35);border-top-color:#fff;border-radius:50%;animation:authSpin .7s linear infinite}
+@keyframes authSpin{to{transform:rotate(360deg)}}
+.auth-gate .auth-msg{min-height:20px;margin-top:14px;font-size:13px;font-weight:500}
+.auth-gate .auth-foot{margin-top:6px;color:var(--muted);font-size:11.5px;font-weight:400;line-height:1.55}
+/* 틀렸을 때: 칸 묶음이 좌우로 짧게 흔들린다 */
+.auth-gate .auth-form.auth-shake{animation:authShake .42s cubic-bezier(.36,.07,.19,.97)}
+@keyframes authShake{10%,90%{transform:translateX(-2px)}20%,80%{transform:translateX(4px)}30%,50%,70%{transform:translateX(-7px)}40%,60%{transform:translateX(7px)}}
+/* 이 컴퓨터에서 로그인했던 사람: 이름이 미리 나오고 비밀번호만 넣는다 */
+.auth-gate .auth-who{display:none;align-items:center;gap:12px;margin:0 0 14px;padding:10px 12px;border-radius:12px;background:color-mix(in srgb,var(--surface) 70%,transparent);box-shadow:0 0 0 .5px rgba(0,0,0,.08);text-align:left}
+:root[data-theme="dark"] .auth-gate .auth-who{background:rgba(255,255,255,.06);box-shadow:0 0 0 .5px rgba(255,255,255,.1)}
+.auth-gate.auth-remember .auth-who{display:flex}
+.auth-gate .auth-av{display:grid;place-items:center;flex:none;width:38px;height:38px;border-radius:50%;background:linear-gradient(160deg,#8e8e93,#636366);color:#fff;font-size:16px;font-weight:600}
+.auth-gate .auth-who-t{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.3}
+.auth-gate .auth-who-t b{font-size:15px;font-weight:600;color:var(--ink)}
+.auth-gate .auth-who-t small{font-size:12.5px;color:var(--muted)}
+.auth-gate .auth-switch{flex:none;height:28px;padding:0 10px;border:0;border-radius:8px;background:transparent;color:var(--brand-ink);font-size:13px;font-weight:500;cursor:pointer}
+.auth-gate .auth-switch:hover{background:var(--fill-2)}
+.auth-gate.auth-remember .auth-field:first-of-type{display:none}
+.auth-gate.auth-remember .auth-field:last-of-type{border-radius:12px}
+.auth-gate.auth-remember .auth-field:last-of-type::before{display:none}
+@media (prefers-reduced-motion:reduce){.auth-gate .auth-bgblob,.auth-gate::before,.auth-gate .auth-card,.auth-gate .auth-form{animation:none!important;translate:none!important;transform:none!important}}
 #toast,#undoToast{border-radius:12px;background:rgba(29,29,31,.92);backdrop-filter:blur(12px);box-shadow:var(--sh-3)}
 
 /* --- VOC 상세: 넓은 화면에서 속성은 한 줄에 두 쌍씩, 상세내용(타임라인)은 가로 전체로 --- */
@@ -2997,12 +3020,30 @@ body{background:var(--bg);color:var(--ink);letter-spacing:-.011em;font-feature-s
 </style>
 <script>/* 화면을 열 때 나중에 붙는 스타일(반품·CRM·홈·표 도구)보다 이 스타일이 늘 뒤에 오게 한다 */
 new MutationObserver(()=>{const s=document.getElementById("appleSkin");if(s&&s!==document.head.lastElementChild)document.head.appendChild(s);}).observe(document.head,{childList:true});
-/* 로그인 화면 반응: 마우스 위치를 한 프레임에 한 번만 CSS 변수로 넘긴다(계산은 브라우저 합성 단계에서). 로그인 화면이 숨으면 이벤트도 오지 않는다. */
-addEventListener("DOMContentLoaded",()=>{const g=document.getElementById("authGate");if(!g||matchMedia("(prefers-reduced-motion: reduce)").matches||matchMedia("(pointer: coarse)").matches)return;
-const c=g.querySelector(".auth-card");let raf=0,x=0,y=0,cx=0,cy=0,on=0,R=null;const box=()=>{R=c?c.getBoundingClientRect():null;};addEventListener("resize",()=>{R=null;},{passive:true});
-const draw=()=>{raf=0;g.style.setProperty("--px",x.toFixed(3));g.style.setProperty("--py",y.toFixed(3));if(c){c.style.setProperty("--cx",cx+"px");c.style.setProperty("--cy",cy+"px");c.style.setProperty("--spot",on);}};
-g.addEventListener("pointermove",e=>{x=e.clientX/innerWidth*2-1;y=e.clientY/innerHeight*2-1;if(c){const r=R||(box(),R);cx=Math.round(e.clientX-r.left);cy=Math.round(e.clientY-r.top);on=cx>=0&&cy>=0&&cx<=r.width&&cy<=r.height?1:0;}if(!raf)raf=requestAnimationFrame(draw);},{passive:true});
-g.addEventListener("pointerleave",()=>{x=y=0;on=0;if(!raf)raf=requestAnimationFrame(draw);});g.addEventListener("pointerenter",box);});</script>
+/* 로그인 화면: 배경 빛이 마우스 반대로 살짝 밀린다(한 프레임에 한 번만 계산). 이 컴퓨터에서 마지막으로 로그인한 아이디를 기억해
+   이름을 미리 보여 준다(아이디만 이 브라우저에 저장, 비밀번호는 저장하지 않음). 틀리면 칸이 흔들린다. */
+addEventListener("DOMContentLoaded",()=>{const g=document.getElementById("authGate");if(!g)return;
+const KEY="wbcs.lastLogin",idIn=document.getElementById("authId"),pwIn=document.getElementById("authPw"),form=document.getElementById("authForm"),msg=document.getElementById("authMsg"),card=g.querySelector(".auth-card");
+const get=()=>{try{return localStorage.getItem(KEY)||"";}catch(e){return "";}},put=v=>{try{v?localStorage.setItem(KEY,v):localStorage.removeItem(KEY);}catch(e){}};
+const NAMES={webiom1:"기하나",webiom2:"김한결",webiom3:"전지원"};/* 반품 화면의 WB_NAMES와 같은 표 */
+const who=document.createElement("div");who.className="auth-who";who.innerHTML='<span class="auth-av" aria-hidden="true"></span><span class="auth-who-t"><b></b><small></small></span><button type="button" class="auth-switch">다른 계정</button>';
+if(card&&form)card.insertBefore(who,form);
+const show=()=>{const id=get();if(!id||!idIn){g.classList.remove("auth-remember");return;}
+  const nm=(window.WB_NAMES||NAMES)[id]||id;who.querySelector(".auth-av").textContent=nm.slice(0,1);who.querySelector("b").textContent=nm;who.querySelector("small").textContent=id;
+  idIn.value=id;g.classList.add("auth-remember");};
+who.querySelector(".auth-switch").addEventListener("click",()=>{g.classList.remove("auth-remember");if(idIn){idIn.value="";idIn.focus();}});
+show();
+/* 로그인 성공(잠금 풀림) 때 아이디 저장, 다시 잠길 때(로그아웃) 기억한 이름 표시 */
+let locked=document.body.classList.contains("auth-locked");
+new MutationObserver(()=>{const now=document.body.classList.contains("auth-locked");if(now===locked)return;locked=now;
+  if(!now&&typeof FBX!=="undefined"&&FBX.loginId)put(FBX.loginId);else if(now){show();if(!g.classList.contains("auth-remember"))setTimeout(()=>idIn&&idIn.focus({preventScroll:true}),120);}}).observe(document.body,{attributes:true,attributeFilter:["class"]});
+/* 틀렸을 때 흔들기: 안내 문구가 오류(빨간 글씨)로 바뀌면 */
+if(msg&&form)new MutationObserver(()=>{if(msg.className==="auth-msg"&&msg.textContent.trim()){form.classList.remove("auth-shake");void form.offsetWidth;form.classList.add("auth-shake");}}).observe(msg,{attributes:true,attributeFilter:["class"],childList:true});
+if(form)form.addEventListener("animationend",()=>form.classList.remove("auth-shake"));
+if(matchMedia("(prefers-reduced-motion: reduce)").matches||matchMedia("(pointer: coarse)").matches)return;
+let raf=0,x=0,y=0;const draw=()=>{raf=0;g.style.setProperty("--px",x.toFixed(3));g.style.setProperty("--py",y.toFixed(3));};
+g.addEventListener("pointermove",e=>{x=e.clientX/innerWidth*2-1;y=e.clientY/innerHeight*2-1;if(!raf)raf=requestAnimationFrame(draw);},{passive:true});
+g.addEventListener("pointerleave",()=>{x=y=0;if(!raf)raf=requestAnimationFrame(draw);});});</script>
 </head>
 <body class="auth-locked">
 
@@ -3011,7 +3052,7 @@ g.addEventListener("pointerleave",()=>{x=y=0;on=0;if(!raf)raf=requestAnimationFr
   <section class="auth-card" aria-label="Webiom 로그인">
     <div class="auth-logo"><span class="brand-mark" aria-hidden="true">W</span></div>
     <h1 class="auth-title">위바이옴 CS</h1>
-    <div class="auth-copy">고객응대 가이드에 로그인해주세요.<br>변경사항은 모든 접속자에게 실시간으로 동기화됩니다.</div>
+    <div class="auth-copy">고객응대 가이드에 로그인해주세요.</div>
     <form class="auth-form" id="authForm" autocomplete="on">
       <label class="auth-field"><span class="aic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></span><input id="authId" name="username" type="text" placeholder="아이디" autocomplete="username" spellcheck="false" aria-label="로그인 ID"></label>
       <label class="auth-field"><span class="aic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2.5"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg></span><input id="authPw" name="password" type="password" placeholder="비밀번호" autocomplete="current-password" aria-label="비밀번호"></label>
