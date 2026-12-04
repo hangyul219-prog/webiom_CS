@@ -2924,7 +2924,7 @@ body{background:var(--bg);color:var(--ink);letter-spacing:-.011em;font-feature-s
 @keyframes authIn{from{opacity:0;transform:translateY(14px)}}
 .auth-gate .auth-logo{margin-bottom:20px}
 .auth-gate .auth-logo .brand-mark{width:64px;height:64px;border-radius:18px;font-size:28px;background:linear-gradient(160deg,#2f8cff,#0060df);box-shadow:0 10px 24px -8px rgba(0,96,223,.6),inset 0 1px 0 rgba(255,255,255,.25)}
-.auth-gate .auth-title{font-size:28px;font-weight:700;letter-spacing:-.028em;line-height:1.15;color:var(--ink)}
+.auth-gate .auth-title{margin:0 0 28px;font-size:28px;font-weight:700;letter-spacing:-.028em;line-height:1.15;color:var(--ink)}
 .auth-gate .auth-copy{margin:8px 0 28px;color:var(--muted);font-size:14px;font-weight:400;line-height:1.5}
 .auth-gate .auth-form{position:relative;gap:0;border-radius:12px;background:var(--surface);box-shadow:0 0 0 .5px rgba(0,0,0,.14),0 1px 2px rgba(0,0,0,.05),0 12px 32px -16px rgba(0,30,80,.25);text-align:left}
 :root[data-theme="dark"] .auth-gate .auth-form{background:#1c1c1e;box-shadow:0 0 0 .5px rgba(255,255,255,.14),0 12px 32px -16px rgba(0,0,0,.8)}
@@ -3052,7 +3052,6 @@ g.addEventListener("pointerleave",()=>{x=y=0;if(!raf)raf=requestAnimationFrame(d
   <section class="auth-card" aria-label="Webiom 로그인">
     <div class="auth-logo"><span class="brand-mark" aria-hidden="true">W</span></div>
     <h1 class="auth-title">위바이옴 CS</h1>
-    <div class="auth-copy">고객응대 가이드에 로그인해주세요.</div>
     <form class="auth-form" id="authForm" autocomplete="on">
       <label class="auth-field"><span class="aic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></span><input id="authId" name="username" type="text" placeholder="아이디" autocomplete="username" spellcheck="false" aria-label="로그인 ID"></label>
       <label class="auth-field"><span class="aic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2.5"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg></span><input id="authPw" name="password" type="password" placeholder="비밀번호" autocomplete="current-password" aria-label="비밀번호"></label>
