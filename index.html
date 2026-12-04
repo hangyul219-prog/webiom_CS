@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>위바이옴 CS</title>
+<title>위바이옴</title>
 <style id="extraWebFonts">
 @import url('https://fonts.googleapis.com/css2?family=Gowun+Dodum&family=IBM+Plex+Sans+KR:wght@400;500;600;700&family=Nanum+Gothic:wght@400;700;800&family=Noto+Sans+KR:wght@400;500;600;700;800;900&display=swap');
 @import url('https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css');
@@ -2805,6 +2805,7 @@ body{background:var(--bg);color:var(--ink);letter-spacing:-.011em;font-feature-s
 /* --- 왼쪽 메뉴: 거의 흰 면 + 얇은 선, 선택은 옅은 회색 채움 --- */
 .side{background:var(--surface-2);border-right:1px solid var(--line)}
 .side-brand b{letter-spacing:-.02em}
+.side-brand .brand-mark{grid-row:auto}/* 부제를 뺐으니 로고와 이름을 한 줄 가운데로 */
 .side-link{height:32px;padding:0 10px;border-radius:var(--ui-r);color:var(--ink-2);font-weight:500;transition:background-color .12s}
 .side-link:not(.on):hover{background:var(--fill-2)}
 .side-link.on{background:var(--fill);color:var(--ink);font-weight:600;box-shadow:none}
@@ -3051,7 +3052,7 @@ g.addEventListener("pointerleave",()=>{x=y=0;if(!raf)raf=requestAnimationFrame(d
   <span class="auth-bgblob b1"></span><span class="auth-bgblob b2"></span>
   <section class="auth-card" aria-label="Webiom 로그인">
     <div class="auth-logo"><span class="brand-mark" aria-hidden="true">W</span></div>
-    <h1 class="auth-title">위바이옴 CS</h1>
+    <h1 class="auth-title">위바이옴</h1>
     <form class="auth-form" id="authForm" autocomplete="on">
       <label class="auth-field"><span class="aic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></span><input id="authId" name="username" type="text" placeholder="아이디" autocomplete="username" spellcheck="false" aria-label="로그인 ID"></label>
       <label class="auth-field"><span class="aic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2.5"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg></span><input id="authPw" name="password" type="password" placeholder="비밀번호" autocomplete="current-password" aria-label="비밀번호"></label>
@@ -3146,8 +3147,7 @@ g.addEventListener("pointerleave",()=>{x=y=0;if(!raf)raf=requestAnimationFrame(d
     <div class="bubbles" id="bubbles"></div>
     <div class="side-brand">
       <span class="brand-mark" aria-hidden="true">W</span>
-      <b>위바이옴 CS</b>
-      <span>고객응대 가이드</span>
+      <b>위바이옴</b>
     </div>
     <nav class="side-menu" aria-label="주요 메뉴">
       <button class="side-link on" id="homeNavBtn" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10.5 12 4l8 6.5V19a1.5 1.5 0 0 1-1.5 1.5H15v-6H9v6H5.5A1.5 1.5 0 0 1 4 19Z"/></svg><span>홈</span></button>
@@ -11277,7 +11277,7 @@ async function exportXlsx(){
 const NAV=[["list","table","목록"],["board","board","클레임 보기"],["dash","chart","통계 대시보드"],["trash","trash","휴지통"],["settings","gear","옵션 관리"]];
 function drawSide(){
   const s=root.querySelector(".v-side"),cur=S.view==="detail"?S.prev:S.view;
-  s.innerHTML=`<h1 class="v-hd">VOC 관리대장</h1><div class="v-brand"><i>W</i><span>위바이옴 CS<small>VOC 관리대장</small></span></div>
+  s.innerHTML=`<h1 class="v-hd">VOC 관리대장</h1><div class="v-brand"><i>W</i><span>위바이옴<small>VOC 관리대장</small></span></div>
   ${NAV.map(n=>`<button class="v-nav${cur===n[0]?" on":""}" data-act="nav" data-v="${n[0]}">${ic(n[1])}${n[2]}${n[0]==="list"?`<small>${items.size}</small>`:n[0]==="trash"&&Object.keys(trash).length?`<small>${Object.keys(trash).length}</small>`:""}</button>`).join("")}
   <div class="v-side-foot"><button class="v-nav v-mask-btn${maskOn()?" on":""}" data-act="mask-toggle" role="switch" aria-checked="${maskOn()}" title="보고용: 켜면 화면과 엑셀 내보내기에서 고객명·연락처 일부를 가립니다">${ic("lock")}고객정보 보안처리<span class="v-switch" aria-hidden="true"><i></i></span><b class="v-switch-t">${maskOn()?"ON":"OFF"}</b></button><button class="v-nav" data-act="set-me" title="담당자·댓글·이력에 남는 이름">${ic("user")}${S.me?esc(S.me):"내 이름 선택"}</button></div>`;
 }
