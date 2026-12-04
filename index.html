@@ -14583,9 +14583,9 @@ function renderSales(){
   </section>
   <section class="dp-grid">
     <div class="dp-tile dp-w2"><div class="dp-th"><span>월별 매출</span><em>최근 ${last12.length}개월</em></div>
-      <div class="dp-months">${last12.map((m,i)=>{const v=months[m],p=i?months[last12[i-1]]:null;return `<div class="dp-mc${m===t.slice(0,7)?" now":""}" title="${m.replace("-",".")} · ${won(v)}${p?` · 전월 대비 ${pctTxt(pct(v-p,p))}`:""}"><s>${man(v)}</s><i style="height:${Math.max(0,v)/mMax*100}%"></i><em>${m.slice(5)==="01"||i===0?m.slice(2,4)+"."+Number(m.slice(5)):Number(m.slice(5))+"월"}</em></div>`;}).join("")}</div></div>
+      <div class="dp-months">${last12.map((m,i)=>{const v=months[m],p=i?months[last12[i-1]]:null;return `<div class="dp-mc${m===t.slice(0,7)?" now":""}" data-tip="${m.replace("-",".")} · ${won(v)}${p?` · 전월 대비 ${pctTxt(pct(v-p,p))}`:""}"><s>${man(v)}</s><i style="height:${Math.max(0,v)/mMax*100}%"></i><em>${m.slice(5)==="01"||i===0?m.slice(2,4)+"."+Number(m.slice(5)):Number(m.slice(5))+"월"}</em></div>`;}).join("")}</div></div>
     <div class="dp-tile"><div class="dp-th"><span>요일별 매출</span><span class="dp-legend"><i class="l"></i>지난주<i class="c"></i>이번 주</span></div>
-      <div class="dp-wk">${wk.map(([n,a,b])=>`<div class="dp-wkc" title="${n}요일 · 지난주 ${won(a)} · 이번 주 ${won(b)}"><div class="dp-wkb"><i class="l" style="height:${a/wMax*100}%"></i><i class="c" style="height:${b/wMax*100}%"></i></div><em>${n}</em></div>`).join("")}</div></div>
+      <div class="dp-wk">${wk.map(([n,a,b])=>`<div class="dp-wkc" data-tip="${n}요일 · 지난주 ${won(a)} · 이번 주 ${won(b)}"><div class="dp-wkb"><i class="l" style="height:${a/wMax*100}%"></i><i class="c" style="height:${b/wMax*100}%"></i></div><em>${n}</em></div>`).join("")}</div></div>
     <div class="dp-tile dp-w2"><div class="dp-th"><span>출고 상위 5개 상품</span><span class="dp-sel"><button type="button" data-dact="ship-1" aria-label="이전 달">${chev(0)}</button><em>${shipYm.replace("-",".")}</em><button type="button" data-dact="ship1" aria-label="다음 달">${chev(1)}</button></span></div>${bars(shipTop,shipT,shipTop[0]?shipTop[0][1]:0,"dp-qty")}</div>
     <div class="dp-tile"><div class="dp-th"><span>매출이 가장 많았던 달</span></div>${bars(top5m.map(([m,v])=>[m.replace("-","."),v]),0,top5m[0]?top5m[0][1]:0,"dp-won")}</div>
   </section></div>`;
@@ -14642,7 +14642,7 @@ function renderOps(){
     <div class="dp-tile"><div class="dp-th"><span>채널</span></div>${bars(c,R.total,c[0]?c[0][1]:0)}</div>
     <div class="dp-tile"><div class="dp-th"><span>상품</span><em>상위 8개</em></div>${bars(p,pT,p[0]?p[0][1]:0)}</div>
     <div class="dp-tile dp-w2"><div class="dp-th"><span>월별 상담</span><span class="dp-legend"><i class="l"></i>${y-1}년<i class="c"></i>${y}년</span></div>
-      <div class="dp-yy">${ys.map(([pv,cv],i)=>`<div class="dp-yc" title="${i+1}월 · ${y-1}년 ${num(pv)}건 · ${y}년 ${num(cv)}건${pv&&cv?` · 전년 대비 ${pctTxt(pct(cv-pv,pv))}`:""}"><div class="dp-wkb"><i class="l" style="height:${pv/yMax*100}%"></i><i class="c" style="height:${cv/yMax*100}%"></i></div><em>${i+1}월</em></div>`).join("")}</div></div>
+      <div class="dp-yy">${ys.map(([pv,cv],i)=>`<div class="dp-yc" data-tip="${i+1}월 · ${y-1}년 ${num(pv)}건 · ${y}년 ${num(cv)}건${pv&&cv?` · 전년 대비 ${pctTxt(pct(cv-pv,pv))}`:""}"><div class="dp-wkb"><i class="l" style="height:${pv/yMax*100}%"></i><i class="c" style="height:${cv/yMax*100}%"></i></div><em>${i+1}월</em></div>`).join("")}</div></div>
     <div class="dp-tile"><div class="dp-th"><span>상담원별 통화</span><em>통화내역</em></div>${bars(ags.map(([k,v])=>[k,v[0]]),R.n,Math.max(1,...ags.map(x=>x[1][0])))}</div>
     <div class="dp-tile dp-full dp-sum"><div class="dp-th"><span>보고 요약</span><button type="button" class="v-btn" data-dact="copy">복사</button></div><p id="dpSum">${esc(summary)}</p></div>
   </section></div>`;
@@ -14894,6 +14894,32 @@ document.addEventListener("click",e=>{const f=e.target.closest(".side-fold");if(
 .pm-oldbar{padding:9px 22px;background:color-mix(in srgb,#e0a800 10%,var(--surface));color:var(--ink);font-size:13px;font-weight:500;border-bottom:1px solid var(--line-2)}
 /* FAQ: 분류 제목 아래 칸마다 붙던 M/Q 글자는 제목과 같은 말이라 뺀다 */
 .cat-block.static .faq .mark{display:none}
+/* 대시보드 막대에 갖다대면 뜨는 숫자 상자(data-tip의 " · "를 줄로 나눠 보여준다) */
+.dp-tip{position:fixed;z-index:60;pointer-events:none;padding:8px 11px;border-radius:10px;background:var(--surface);box-shadow:0 6px 20px rgba(0,0,0,.14),0 0 0 .5px rgba(0,0,0,.08);font-size:12.5px;line-height:1.55;color:var(--ink-2);white-space:nowrap;font-variant-numeric:tabular-nums;opacity:0;translate:-50% calc(-100% - 8px);transition:opacity .12s ease-out}
+.dp-tip.on{opacity:1}
+.dp-tip b{display:block;color:var(--ink);font-weight:600}
+#homeApp [data-tip]:hover .dp-wkb i,#homeApp .dp-mc[data-tip]:hover i{filter:brightness(.92)}
 </style>
+<script id="dpTipScript">
+(function(){
+const tip=document.createElement("div");tip.className="dp-tip";tip.setAttribute("aria-hidden","true");document.body.appendChild(tip);
+let cur=null;
+const hide=()=>{cur=null;tip.classList.remove("on");};
+document.addEventListener("pointerover",e=>{
+  const el=e.target.closest&&e.target.closest("#homeApp [data-tip]");
+  if(!el){if(cur)hide();return;}
+  if(el===cur)return;cur=el;
+  const [head,...rest]=el.dataset.tip.split(" · ");
+  tip.innerHTML="<b>"+esc(head)+"</b>"+rest.map(esc).join("<br>");
+  const r=el.getBoundingClientRect(),bars=[...el.querySelectorAll("i")].map(i=>i.getBoundingClientRect().top);
+  const top=bars.length?Math.min(...bars):r.top;   /* 가장 높은 막대 바로 위에 띄운다 */
+  const w=tip.offsetWidth/2+8;
+  tip.style.left=Math.min(innerWidth-w,Math.max(w,r.left+r.width/2))+"px";
+  tip.style.top=Math.max(tip.offsetHeight+16,top)+"px";
+  tip.classList.add("on");
+});
+addEventListener("scroll",hide,true);
+})();
+</script>
 </body>
 </html>
