@@ -14921,5 +14921,25 @@ document.addEventListener("pointerover",e=>{
 addEventListener("scroll",hide,true);
 })();
 </script>
+<style id="appleFinish">
+/* ===== 애플 스토어 기준 마무리: 글자 버튼은 알약 모양, 카드는 크게 둥글고 옅은 그림자, 색 꼬리표는 옅게 ===== */
+/* 1) 글자가 든 버튼 → 알약 */
+.v-btn,.tk-btn,.chip,.sheet-add,.po-link,.po-edit-btn,.po-cart-add,.r-done,.v-view-add,.ui-dlg-b button,.font-reset,.edit-toggle,.pm-audit,.isec .copy,.quick-copy,.hcat,#homeApp .dp-step,#homeApp .dp-nav{border-radius:980px!important}
+#homeApp .dp-step button{border-radius:50%!important}
+.v-btn,.chip,.sheet-add{padding-left:16px;padding-right:16px}
+/* 2) 카드 → 18px 모서리 + 옅은 그림자 */
+:root{--card-sh:0 0 0 .5px rgba(0,0,0,.06),0 2px 10px rgba(0,0,0,.05)}
+:root[data-theme="dark"]{--card-sh:0 0 0 .5px rgba(255,255,255,.08),0 2px 10px rgba(0,0,0,.35)}
+#homeApp .h-tile,#homeApp .dp-strip,#homeApp .dp-tile,.pcat,.po-card,.content>#vocApp .v-table-wrap,.content>#retApp .v-table-wrap,.content>#crmApp .v-table-wrap{border-radius:18px!important;box-shadow:var(--card-sh)!important}
+.po-card{border-color:transparent!important}
+.pcard{border-radius:14px!important}
+.faq.manual-card,.faq{border-radius:14px!important}
+/* 3) 색 꼬리표 → 알약 + 옅은 색(뜻은 색으로 그대로 구분) */
+.v-pill,.ptag,.tag,.r-badge{border-radius:980px!important}
+.v-pill{padding-left:9px!important;padding-right:9px!important}
+.vchip.old,.pcard .vchip.old{background:color-mix(in srgb,#e0a800 13%,var(--surface))!important;border-color:transparent!important;color:var(--ink)!important}
+.vchip.planned{border-color:transparent!important}
+.vchip{border-radius:12px!important}
+</style>
 </body>
 </html>
