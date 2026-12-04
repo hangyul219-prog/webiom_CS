@@ -14579,9 +14579,12 @@ function renderOps(){
   const base=opsDate||lastDate(O.day)||today(),isM=opsMode==="m";
   const a=isM?mStart(base):monday(base),b=isM?mEnd(base):addD(monday(base),6),e=b<base?b:base,R=opsRange(a,e);
   /* 비교는 늘 '같은 기간'끼리: 이번 주 월요일~기준일 ↔ 지난주 같은 요일까지, 이번 달 1일~기준일 ↔ 지난달 같은 날까지 */
-  const ws=monday(base),W1=opsRange(ws,base).total,W0=opsRange(addD(ws,-7),addD(base,-7)).total;
-  const pmE=sameDayPrevMonth(base),M1=opsRange(mStart(base),base).total,M0=opsRange(pmE.slice(0,8)+"01",pmE).total;
-  const cw=cmp(W1,W0),cm=cmp(M1,M0);
+  /* 비교 끝은 마지막 자료일까지만: 자료가 아직 없는 기간은 0건이 아니라 '–'(비교 불가) */
+  const L=lastDate(O.day)||base,cb=base<L?base:L,ws=monday(base),ms1=mStart(base),NA={big:"–",unit:"",cls:""};
+  const wOk=cb>=ws,mOk=cb>=ms1,pmE=sameDayPrevMonth(cb);
+  const W1=wOk?opsRange(ws,cb).total:0,W0=wOk?opsRange(addD(ws,-7),addD(cb,-7)).total:0;
+  const M1=mOk?opsRange(ms1,cb).total:0,M0=mOk?opsRange(pmE.slice(0,8)+"01",pmE).total:0;
+  const cw=wOk?cmp(W1,W0):NA,cm=mOk?cmp(M1,M0):NA;
   const calls=R.t["콜상담"]||0,chat=(R.t["채널상담(본사)"]||0)+(R.t["채널상담(벤더)"]||0),etc=R.t["기타"]||0,wdN=workDays(a,e);
   const sorted=o=>Object.entries(o).sort((x,y)=>y[1]-x[1]);
   const q=sorted(R.q).slice(0,8),c=sorted(R.c).slice(0,8),p=sorted(R.p).slice(0,8),pT=Object.values(R.p).reduce((x,y)=>x+y,0);
@@ -14590,7 +14593,7 @@ function renderOps(){
   const ys=Array.from({length:12},(_,i)=>[mon[(y-1)+"-"+pad(i+1)]||0,mon[y+"-"+pad(i+1)]||0]),yMax=Math.max(1,...ys.flat());
   const W=wkOf(base),selYm=isM?base.slice(0,7):W.ym,per=isM?`${y}년 ${Number(base.slice(5,7))}월`:`${+W.ym.slice(0,4)}년 ${+W.ym.slice(5)}월 ${WN[W.n-1]} 주 · ${md(a)}–${md(b)}`;
   const topQ=q[0],topC=c[0],topP=p[0];
-  const summary=`${per} 총 상담 ${num(R.total)}건(콜상담 ${num(calls)}건, 채널상담 ${num(chat)}건). 지난주 같은 기간 대비 ${cw.big}${cw.unit}, 지난달 같은 기간 대비 ${cm.big}${cm.unit}.`
+  const summary=`${per} 총 상담 ${num(R.total)}건(콜상담 ${num(calls)}건, 채널상담 ${num(chat)}건).${[cw.unit?`지난주 같은 기간 대비 ${cw.big}%`:"",cm.unit?`지난달 같은 기간 대비 ${cm.big}%`:""].filter(Boolean).map((x,i,a)=>(i?"":" ")+x+(i===a.length-1?".":",")).join(" ")}`
     +(topQ?` 문의유형은 ${topQ[0]} ${num(topQ[1])}건(${pct(topQ[1],R.total)}%)이 가장 많았고,`:"")+(topC?` 채널은 ${topC[0]} ${num(topC[1])}건,`:"")+(topP?` 상품은 ${topP[0]} ${num(topP[1])}건 순입니다.`:"")
     +(R.n?` 통화 ${num(R.n)}건·총 ${hms(R.s)}, 건당 평균 ${ms(R.s/(calls||R.n))}.`:"");
   pO.innerHTML=`<div class="dp-wrap">${head("CS 운영통계",`${per} · 자료 ${lastDate(O.day).replace(/-/g,".")||"없음"}까지`,
@@ -14598,8 +14601,8 @@ function renderOps(){
   <section class="dp-strip">
     ${cell("상담",num(R.total),"건",`하루 평균 ${wdN?(Math.round(R.total/wdN*10)/10).toLocaleString():0}건 · 영업일 ${wdN}일`,stack([["콜",calls],["채널",chat],["기타",etc]]))}
     ${cell("통화 시간",hms(R.s),"",`콜 ${num(calls)}건 · 건당 평균 ${ms(calls?R.s/calls:0)}`)}
-    ${cell("지난주 대비",cw.big,cw.unit,`이번 주 ${num(W1)}건 · 지난주 같은 요일까지 ${num(W0)}건`)}
-    ${cell("지난달 대비",cm.big,cm.unit,`이번 달 ${num(M1)}건 · 지난달 1–${+pmE.slice(8)}일 ${num(M0)}건`)}
+    ${cell("지난주 대비",cw.big,cw.unit,wOk?`${md(ws)}–${md(cb)} ${num(W1)}건 · 지난주 같은 요일까지 ${num(W0)}건`:"이 주는 아직 자료가 없습니다")}
+    ${cell("지난달 대비",cm.big,cm.unit,mOk?`${+ms1.slice(5,7)}월 1–${+cb.slice(8)}일 ${num(M1)}건 · 지난달 1–${+pmE.slice(8)}일 ${num(M0)}건`:"이 달은 아직 자료가 없습니다")}
   </section>
   <section class="dp-grid">
     <div class="dp-tile"><div class="dp-th"><span>문의유형</span></div>${bars(q,R.total,q[0]?q[0][1]:0)}</div>
