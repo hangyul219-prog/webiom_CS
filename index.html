@@ -2906,10 +2906,41 @@ body{background:var(--bg);color:var(--ink);letter-spacing:-.011em;font-feature-s
 #vocApp .v-drop:hover{border-color:var(--brand)!important;background:var(--brand-soft)}
 
 /* --- 로그인 화면·알림: 같은 입력칸·버튼 --- */
-.auth-gate input{background:var(--fill-2);border:1px solid transparent!important;box-shadow:none}
-.auth-gate input:focus{background:var(--surface);border-color:var(--brand)!important;box-shadow:var(--ring)}
-.auth-gate .auth-login{background:var(--brand);border:0;border-radius:var(--ui-r);box-shadow:none}
-.auth-gate .auth-login:hover{background:var(--brand-hover)}
+/* 로그인 화면: 회색 바탕에 아주 옅은 색 빛 세 개가 천천히 움직이고, 마우스를 따라 살짝 기울어진다.
+   - 빛은 이미 흐린 원형 그라데이션이라 blur 필터가 없고, 움직임은 transform/translate만 써서 GPU 합성만 한다.
+   - 로그인 뒤(.off)에는 애니메이션을 멈추고, '동작 줄이기' 설정이면 처음부터 움직이지 않는다. */
+.auth-gate{--px:0;--py:0;background:var(--bg);perspective:1400px;isolation:isolate}
+.auth-gate .auth-bgblob,.auth-gate::before{content:"";display:block;position:absolute;z-index:-1;width:72vmax;height:72vmax;border-radius:50%;filter:none;opacity:1;pointer-events:none;will-change:transform;animation:authDrift 20s ease-in-out infinite alternate}
+.auth-gate .auth-bgblob.b1{left:-28vmax;top:-34vmax;right:auto;bottom:auto;background:radial-gradient(closest-side,rgba(0,113,227,.22),rgba(0,113,227,0));translate:calc(var(--px) * -36px) calc(var(--py) * -36px)}
+.auth-gate .auth-bgblob.b2{right:-30vmax;bottom:-38vmax;left:auto;top:auto;background:radial-gradient(closest-side,rgba(48,176,199,.2),rgba(48,176,199,0));translate:calc(var(--px) * -24px) calc(var(--py) * -24px);animation-duration:24s;animation-delay:-8s}
+.auth-gate::before{width:56vmax;height:56vmax;left:44%;top:46%;background:radial-gradient(closest-side,rgba(175,82,222,.12),rgba(175,82,222,0));translate:calc(var(--px) * 48px) calc(var(--py) * 48px);animation-duration:28s;animation-direction:alternate-reverse}
+@keyframes authDrift{from{transform:translate3d(0,0,0) scale(1)}to{transform:translate3d(7vmax,5vmax,0) scale(1.14)}}
+.auth-gate.off .auth-bgblob,.auth-gate.off::before,.auth-gate.off *,.auth-gate.off *::before,.auth-gate.off *::after{animation:none!important}
+:root[data-theme="dark"] .auth-gate .auth-bgblob.b1{background:radial-gradient(closest-side,rgba(10,132,255,.3),rgba(10,132,255,0))}
+:root[data-theme="dark"] .auth-gate .auth-bgblob.b2{background:radial-gradient(closest-side,rgba(64,200,224,.2),rgba(64,200,224,0))}
+
+.auth-gate .auth-card{width:min(392px,100%);padding:40px 34px 26px;border:0;border-radius:22px;background:color-mix(in srgb,var(--surface) 94%,transparent);backdrop-filter:none;box-shadow:0 0 0 .5px rgba(0,0,0,.07),0 2px 6px rgba(0,0,0,.03),0 36px 90px -24px rgba(0,30,80,.22);transform:rotateX(calc(var(--py) * -2.5deg)) rotateY(calc(var(--px) * 2.5deg));transition:transform .5s cubic-bezier(.2,.7,.2,1);animation:authIn .7s cubic-bezier(.2,.7,.2,1) both}
+:root[data-theme="dark"] .auth-gate .auth-card{box-shadow:0 0 0 .5px rgba(255,255,255,.1),0 36px 90px -24px rgba(0,0,0,.7)}
+/* 카드 안 빛: 마우스가 있는 자리만 아주 옅게 밝아진다 */
+.auth-gate .auth-card::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:radial-gradient(360px circle at var(--cx,50%) var(--cy,0%),rgba(0,113,227,.06),rgba(0,113,227,0) 65%);opacity:var(--spot,0);transition:opacity .35s ease}
+@keyframes authIn{from{opacity:0;transform:translateY(14px) scale(.985)}}
+.auth-gate .auth-logo{margin-bottom:18px}
+.auth-gate .auth-logo .brand-mark{width:54px;height:54px;border-radius:15px;font-size:24px;background:linear-gradient(160deg,#2f8cff,#0060df);box-shadow:0 8px 20px -6px rgba(0,96,223,.55),inset 0 1px 0 rgba(255,255,255,.25)}
+.auth-gate .auth-title{font-size:24px;font-weight:700;letter-spacing:-.025em;color:var(--ink)}
+.auth-gate .auth-copy{margin:8px 0 26px;color:var(--muted);font-size:13.5px;font-weight:400;line-height:1.55}
+.auth-gate .auth-form{gap:10px}
+.auth-gate .auth-field{height:46px;padding:0 14px;border:1px solid transparent;border-radius:11px;background:var(--fill-2);box-shadow:none;transition:background-color .15s ease,border-color .15s ease,box-shadow .15s ease}
+.auth-gate .auth-field:focus-within{background:var(--surface);border-color:var(--brand);box-shadow:var(--ring);transform:none}
+.auth-gate .auth-field .aic{color:var(--muted);transition:color .15s ease}
+.auth-gate .auth-field:focus-within .aic{color:var(--brand)}
+.auth-gate .auth-field input,.auth-gate input{background:transparent;border:0!important;box-shadow:none;font-size:15px;font-weight:500;color:var(--ink)}
+.auth-gate .auth-field input::placeholder{color:color-mix(in srgb,var(--muted) 75%,transparent)}
+.auth-gate .auth-login{height:46px;margin-top:6px;border:0;border-radius:11px;background:var(--brand);font-size:15px;font-weight:600;letter-spacing:0;box-shadow:none;transition:background-color .15s ease,transform .1s ease}
+.auth-gate .auth-login:hover{background:var(--brand-hover);filter:none;transform:none;box-shadow:none}
+.auth-gate .auth-login:active{transform:scale(.985)}
+.auth-gate .auth-msg{margin-top:10px;font-size:12.5px;font-weight:500}
+.auth-gate .auth-foot{margin-top:8px;color:var(--muted);font-size:11.5px;font-weight:400;line-height:1.55}
+@media (prefers-reduced-motion:reduce){.auth-gate .auth-bgblob,.auth-gate::before,.auth-gate .auth-card{animation:none!important;translate:none!important;transform:none!important}}
 #toast,#undoToast{border-radius:12px;background:rgba(29,29,31,.92);backdrop-filter:blur(12px);box-shadow:var(--sh-3)}
 
 /* --- VOC 상세: 넓은 화면에서 속성은 한 줄에 두 쌍씩, 상세내용(타임라인)은 가로 전체로 --- */
@@ -2965,7 +2996,13 @@ body{background:var(--bg);color:var(--ink);letter-spacing:-.011em;font-feature-s
 @media (prefers-reduced-motion:reduce){.chip,.side-link,.v-tab,#vocApp .v-btn,#vocApp .v-nav,#vocApp .v-filter,.faq,.manual-card,#homeApp .h-tile,#homeApp .h-list>button,.bigm-cats .hcat,.q{transition:none}*:active{transform:none!important}}
 </style>
 <script>/* 화면을 열 때 나중에 붙는 스타일(반품·CRM·홈·표 도구)보다 이 스타일이 늘 뒤에 오게 한다 */
-new MutationObserver(()=>{const s=document.getElementById("appleSkin");if(s&&s!==document.head.lastElementChild)document.head.appendChild(s);}).observe(document.head,{childList:true});</script>
+new MutationObserver(()=>{const s=document.getElementById("appleSkin");if(s&&s!==document.head.lastElementChild)document.head.appendChild(s);}).observe(document.head,{childList:true});
+/* 로그인 화면 반응: 마우스 위치를 한 프레임에 한 번만 CSS 변수로 넘긴다(계산은 브라우저 합성 단계에서). 로그인 화면이 숨으면 이벤트도 오지 않는다. */
+addEventListener("DOMContentLoaded",()=>{const g=document.getElementById("authGate");if(!g||matchMedia("(prefers-reduced-motion: reduce)").matches||matchMedia("(pointer: coarse)").matches)return;
+const c=g.querySelector(".auth-card");let raf=0,x=0,y=0,cx=0,cy=0,on=0,R=null;const box=()=>{R=c?c.getBoundingClientRect():null;};addEventListener("resize",()=>{R=null;},{passive:true});
+const draw=()=>{raf=0;g.style.setProperty("--px",x.toFixed(3));g.style.setProperty("--py",y.toFixed(3));if(c){c.style.setProperty("--cx",cx+"px");c.style.setProperty("--cy",cy+"px");c.style.setProperty("--spot",on);}};
+g.addEventListener("pointermove",e=>{x=e.clientX/innerWidth*2-1;y=e.clientY/innerHeight*2-1;if(c){const r=R||(box(),R);cx=Math.round(e.clientX-r.left);cy=Math.round(e.clientY-r.top);on=cx>=0&&cy>=0&&cx<=r.width&&cy<=r.height?1:0;}if(!raf)raf=requestAnimationFrame(draw);},{passive:true});
+g.addEventListener("pointerleave",()=>{x=y=0;on=0;if(!raf)raf=requestAnimationFrame(draw);});g.addEventListener("pointerenter",box);});</script>
 </head>
 <body class="auth-locked">
 
