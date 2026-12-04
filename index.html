@@ -12815,6 +12815,7 @@ if(fb())start();
 .content:has(>#crmApp.on)>.topbar,.content:has(>#crmApp.on)>main{display:none}
 .content:has(>#crmApp .v-modal-wrap),.content:has(>#retApp .v-modal-wrap){z-index:20}
 #crmApp .v-table{min-width:900px}
+#crmApp .v-list-page>.v-table-wrap{min-height:0}   /* 목록이 짧으면 카드도 짧게 */
 #crmApp .v-list-page>.v-table-wrap>.v-table{width:100%}
 #crmApp .v-list-page>.v-table-wrap>.v-table td:nth-child(2){max-width:0;width:28%}#crmApp .v-list-page>.v-table-wrap>.v-table td:nth-child(3){max-width:0;width:34%}   /* 남는 폭을 이름·조건 칸이 나눠 써서 덜 잘린다 */
 #crmApp .c-num{text-align:right!important;font-variant-numeric:tabular-nums}
@@ -14891,6 +14892,8 @@ document.addEventListener("click",e=>{const f=e.target.closest(".side-fold");if(
 #pmVtabs .pm-vtab.planned::before{background:#3a8ee6}
 [data-theme="dark"] #pmVtabs .pm-vtab.on,[data-theme="dark"] #pmVtabs .pm-vtab.old.on,[data-theme="dark"] #pmVtabs .pm-vtab.planned.on{background:#3a4251;color:#fff}
 .pm-oldbar{padding:9px 22px;background:color-mix(in srgb,#e0a800 10%,var(--surface));color:var(--ink);font-size:13px;font-weight:500;border-bottom:1px solid var(--line-2)}
+/* FAQ: 분류 제목 아래 칸마다 붙던 M/Q 글자는 제목과 같은 말이라 뺀다 */
+.cat-block.static .faq .mark{display:none}
 </style>
 </body>
 </html>
