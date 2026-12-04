@@ -3103,7 +3103,6 @@ document.addEventListener("click",e=>{if(!B.classList.contains("side-peek")||e.t
       <button class="auth-login" id="authLoginBtn" type="submit">로그인</button>
     </form>
     <div class="auth-msg info loading" id="authMsg">서버에 연결하고 있습니다.</div>
-    <div class="auth-foot">비밀번호와 상담 자료는 이 HTML에 저장되지 않습니다.<br>자료는 로그인한 뒤 서버에서 불러옵니다.</div>
   </section>
 </div>
 
@@ -7092,7 +7091,7 @@ async function initFirebaseApp(){
     FBX.api={...dbMod}; FBX.app=appMod.initializeApp(FIREBASE_CONFIG); FBX.auth=authMod.getAuth(FBX.app); FBX.authSignOut=()=>authMod.signOut(FBX.auth); FBX.db=dbMod.getDatabase(FBX.app);
     await authMod.setPersistence(FBX.auth,authMod.browserLocalPersistence);
     if(logoutBtn) logoutBtn.addEventListener("click",logoutApp);
-    setAuthMsg("로그인 정보를 입력해주세요.","info");
+    setAuthMsg("","info");
     authForm.addEventListener("submit",async e=>{
       e.preventDefault(); const id=authIdInput.value.trim(); const pw=authPwInput.value; const email=firebaseEmailOf(id);
       if(!email || !pw){setAuthMsg("아이디 또는 비밀번호를 확인해주세요.","");authPwInput.select();return;}
@@ -7117,7 +7116,7 @@ async function initFirebaseApp(){
         setAuthMsg("인증되었습니다. 데이터를 연결하고 있습니다.","ok"); const ok=await startCloud(user); if(ok)unlockApp(); else { lockApp(); setAuthMsg("데이터를 불러오지 못했습니다. 인터넷 연결을 확인한 뒤 새로고침해 주세요.",""); }
       }else{
         if(user){try{await authMod.signOut(FBX.auth);}catch(e){}}
-        FBX.loginId=""; detachCloud(); if(typeof clearLoadedData==="function") clearLoadedData(); setCloudStatus("로그인 필요",""); lockApp(); setAuthMsg("로그인 정보를 입력해주세요.","info");
+        FBX.loginId=""; detachCloud(); if(typeof clearLoadedData==="function") clearLoadedData(); setCloudStatus("로그인 필요",""); lockApp(); setAuthMsg("","info");
       }
     });
     window.addEventListener("online",()=>{ if(FBX.user){ setCloudStatus("재연결 확인 중","syncing"); scheduleCloudSync(true); } });
