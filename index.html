@@ -11277,7 +11277,7 @@ async function exportXlsx(){
 const NAV=[["list","table","목록"],["board","board","클레임 보기"],["dash","chart","통계 대시보드"],["trash","trash","휴지통"],["settings","gear","옵션 관리"]];
 function drawSide(){
   const s=root.querySelector(".v-side"),cur=S.view==="detail"?S.prev:S.view;
-  s.innerHTML=`<h1 class="v-hd">VOC 관리대장</h1><div class="v-brand"><i>W</i><span>위바이옴<small>VOC 관리대장</small></span></div>
+  s.innerHTML=`<h1 class="v-hd">VOC</h1><div class="v-brand"><i>W</i><span>위바이옴<small>VOC</small></span></div>
   ${NAV.map(n=>`<button class="v-nav${cur===n[0]?" on":""}" data-act="nav" data-v="${n[0]}">${ic(n[1])}${n[2]}${n[0]==="list"?`<small>${items.size}</small>`:n[0]==="trash"&&Object.keys(trash).length?`<small>${Object.keys(trash).length}</small>`:""}</button>`).join("")}
   <div class="v-side-foot"><button class="v-nav v-mask-btn${maskOn()?" on":""}" data-act="mask-toggle" role="switch" aria-checked="${maskOn()}" title="보고용: 켜면 화면과 엑셀 내보내기에서 고객명·연락처 일부를 가립니다">${ic("lock")}고객정보 보안처리<span class="v-switch" aria-hidden="true"><i></i></span><b class="v-switch-t">${maskOn()?"ON":"OFF"}</b></button><button class="v-nav" data-act="set-me" title="담당자·댓글·이력에 남는 이름">${ic("user")}${S.me?esc(S.me):"내 이름 선택"}</button></div>`;
 }
@@ -11387,7 +11387,7 @@ function act(a,v,el){
   }
 }
 function build(){
-  root=document.createElement("div");root.id="vocApp";root.tabIndex=-1;root.setAttribute("aria-label","VOC 관리대장");
+  root=document.createElement("div");root.id="vocApp";root.tabIndex=-1;root.setAttribute("aria-label","VOC");
   root.innerHTML='<aside class="v-side"></aside><div class="v-main" id="vMain"></div><div class="v-tip"></div><div class="v-toast" role="status"></div>';
   /* 반품 관리처럼 왼쪽 메뉴는 그대로 두고 오른쪽 본문 자리에 띄운다. */
   (document.querySelector(".content")||document.body).appendChild(root);main=root.querySelector("#vMain");
@@ -13964,7 +13964,7 @@ function draw(){
       <div class="h-cap">${Number(today.slice(5,7))}월 날짜별 반품 건수</div><div class="h-chart" style="grid-template-columns:repeat(${days.length||1},minmax(0,1fr))" role="img" aria-label="이번 달 날짜별 반품 건수">${days.map(([d,n],k)=>{const dd=Number(d.slice(8)),lab=d===today?"오늘":(days.length<=10||dd===1||dd%7===1?dd+"일":"");/* 날이 많으면 1·8·15·22·29일과 오늘만 적어 겹치지 않게 */return `<div class="h-bar${d===today?" today":""}" title="${d.slice(5).replace("-","/")} 반품 ${n}건"><s>${n&&(days.length<=15||d===today||n===max)?n:""}</s><span><i style="height:${n?Math.max(4,Math.round(n/max*100)):0}%;--i:${k}"></i></span><em>${lab}</em></div>`;}).join("")}</div>`,"이번 달 반품 미처리 보기")}
     ${tile(R&&R.sb?"h-hot":"","sb",`<span>사방넷 반품처리</span><b data-n="${R?R.sb:""}">${num(R&&R.sb)}<small>건 남음</small></b><div class="h-foot">처리완료 중 · 홈쇼핑 제외</div>`,"사방넷 반품처리 안 한 건 보기")}
     ${tile("","pend",`<span>확인중 · 비용처리 예정</span><b data-n="${R?R.pending:""}">${num(R&&R.pending)}<small>건</small></b><div class="h-foot">사유 확인이 필요한 반품</div>`,"확인중 반품 보기")}
-    ${tile("h-wide","voc",`<span>이번 달 VOC</span><b data-n="${vMonth?vMonth.length:""}">${num(vMonth&&vMonth.length)}<small>건</small></b><div class="h-foot">${voc?`오늘 접수 ${num(vToday)}건 · ${vMajor?`<span class="v-pill t-red">중대클레임 ${num(vMajor)}건</span>`:"중대클레임 없음"}`:"불러오는 중…"}</div>`,"VOC 관리대장 열기")}
+    ${tile("h-wide","voc",`<span>이번 달 VOC</span><b data-n="${vMonth?vMonth.length:""}">${num(vMonth&&vMonth.length)}<small>건</small></b><div class="h-foot">${voc?`오늘 접수 ${num(vToday)}건 · ${vMajor?`<span class="v-pill t-red">중대클레임 ${num(vMajor)}건</span>`:"중대클레임 없음"}`:"불러오는 중…"}</div>`,"VOC 열기")}
     ${tile("h-full","",`<span>이번 달 최근 등록한 VOC</span>${recent.length?`<div class="h-list">${recent.map(it=>`<button type="button" data-act="vocItem" data-v="${esc(it.id)}"><span class="h-meta">${esc(it.code||"")}</span><span class="h-nm">${esc([it.catL,it.catS].filter(Boolean).join(" › ")||"분류 없음")}${(it.products||[])[0]?` · ${esc(it.products[0])}`:""}</span>${it.major?'<span class="v-pill t-red">중대</span>':""}<span class="h-meta">${esc(String(it.receivedAt||"").slice(5).replace("-","/"))}</span></button>`).join("")}</div>`:`<div class="h-empty">${voc?"이번 달 등록된 VOC가 없습니다.":"불러오는 중…"}</div>`}`)}
   </section></div>`;
   /* 검색어를 치는 중에 다시 그려도 입력 내용과 커서를 지킨다. 등장 모션은 처음 한 번만. */
