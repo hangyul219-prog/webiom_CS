@@ -14340,6 +14340,8 @@ if(fb())start();
 #homeApp .dp-step button{display:grid;place-items:center;width:28px;height:28px;padding:0;border:0;border-radius:7px;background:transparent;color:var(--ink-2);cursor:pointer}
 #homeApp .dp-step button:hover{background:var(--surface);color:var(--ink)}
 #homeApp .dp-step svg{width:14px;height:14px}
+#homeApp .dp-step select{height:28px;padding:0 6px;border:0;border-radius:7px;background:transparent;color:var(--ink);font:inherit;font-size:13px;font-weight:500;cursor:pointer}
+#homeApp .dp-step select:hover{background:var(--surface)}
 #homeApp .dp-step .dp-date{height:28px;background:transparent;padding:0 4px}
 @media (max-width:1100px){#homeApp .dp-strip{grid-template-columns:repeat(2,minmax(0,1fr))}#homeApp .dp-cell:nth-child(3){box-shadow:inset 0 1px 0 var(--line)}#homeApp .dp-cell:nth-child(4){box-shadow:inset 1px 0 0 var(--line),inset 0 1px 0 var(--line)}}
 @media (max-width:1000px){#homeApp .dp-grid{grid-template-columns:minmax(0,1fr)}#homeApp .dp-w2,#homeApp .dp-full{grid-column:auto}}
@@ -14577,6 +14579,14 @@ function opsRange(a,b){
   for(const[d,g]of Object.entries(O.call))if(d>=a&&d<=b){r.n+=g.n||0;r.s+=g.s||0;for(const[k,v]of Object.entries(g.ag||{})){const x=r.ag[k]||(r.ag[k]=[0,0]);x[0]+=v[0];x[1]+=v[1];}}
   r.total=Object.values(r.t).reduce((x,y)=>x+y,0);return r;
 }
+/* 몇째 주: 월~일 한 주는 목요일이 든 달에 속하고, 그 달 안에서 첫째·둘째…로 센다(KS X ISO 8601 방식). 11/30~12/6 → 12월 첫째 주 */
+const WN=["첫째","둘째","셋째","넷째","다섯째"];
+const wkOf=d=>{const m=monday(d),th=addD(m,3);return {ym:th.slice(0,7),n:Math.floor((+th.slice(8)-1)/7)+1,mon:m};};
+const weeksOf=ym=>{const off=(4-D(ym+"-01").getDay()+7)%7,out=[];for(let th=addD(ym+"-01",off);th.slice(0,7)===ym;th=addD(th,7))out.push(addD(th,-3));return out;};
+const YMS=Array.from({length:120},(_,i)=>addM("2024-01",i));   /* 2024년 1월 ~ 2033년 12월 */
+/* 고른 기간에 마지막 자료일이 들어 있으면 그날까지, 아니면 기간 끝까지 본다 */
+const pickBase=(a,b)=>{const L=lastDate(O.day)||today();return a<=L&&L<b?L:b;};
+const setWeek=m=>{opsDate=pickBase(m,addD(m,6));renderOps();},setMonth=ym=>{opsDate=pickBase(ym+"-01",mEnd(ym+"-01"));renderOps();};
 function renderOps(){
   const base=opsDate||lastDate(O.day)||today(),isM=opsMode==="m";
   const a=isM?mStart(base):monday(base),b=isM?mEnd(base):addD(monday(base),6),e=b<base?b:base,R=opsRange(a,e);
@@ -14590,13 +14600,13 @@ function renderOps(){
   const ags=Object.entries(R.ag).sort((x,y)=>y[1][0]-x[1][0]);
   const y=+base.slice(0,4),mon={};for(const[d,g]of Object.entries(O.day)){const k=d.slice(0,7);mon[k]=(mon[k]||0)+Object.values(g.t||{}).reduce((x,z)=>x+z,0);}
   const ys=Array.from({length:12},(_,i)=>[mon[(y-1)+"-"+pad(i+1)]||0,mon[y+"-"+pad(i+1)]||0]),yMax=Math.max(1,...ys.flat());
-  const per=isM?`${y}년 ${Number(base.slice(5,7))}월`:`${md(a)}–${md(b)}`;
+  const W=wkOf(base),selYm=isM?base.slice(0,7):W.ym,per=isM?`${y}년 ${Number(base.slice(5,7))}월`:`${+W.ym.slice(0,4)}년 ${+W.ym.slice(5)}월 ${WN[W.n-1]} 주 · ${md(a)}–${md(b)}`;
   const topQ=q[0],topC=c[0],topP=p[0];
   const summary=`${per} 총 상담 ${num(R.total)}건(콜상담 ${num(calls)}건, 채널상담 ${num(chat)}건). 지난주 같은 기간 대비 ${cw.big}${cw.unit}, 지난달 같은 기간 대비 ${cm.big}${cm.unit}.`
     +(topQ?` 문의유형은 ${topQ[0]} ${num(topQ[1])}건(${pct(topQ[1],R.total)}%)이 가장 많았고,`:"")+(topC?` 채널은 ${topC[0]} ${num(topC[1])}건,`:"")+(topP?` 상품은 ${topP[0]} ${num(topP[1])}건 순입니다.`:"")
     +(R.n?` 통화 ${num(R.n)}건·총 ${hms(R.s)}, 건당 평균 ${ms(R.s/(calls||R.n))}.`:"");
   pO.innerHTML=`<div class="dp-wrap">${head("CS 운영통계",`${per} · 자료 ${lastDate(O.day).replace(/-/g,".")||"없음"}까지`,
-    `<div class="v-tabs dp-mode" role="tablist"><button type="button" class="v-tab${isM?"":" on"}" data-dact="mode-w">주</button><button type="button" class="v-tab${isM?" on":""}" data-dact="mode-m">월</button></div><span class="dp-step"><button type="button" data-dact="prev" aria-label="이전 ${isM?"달":"주"}">${chev(0)}</button><input type="date" class="dp-date" value="${base}" aria-label="기준일"><button type="button" data-dact="next" aria-label="다음 ${isM?"달":"주"}">${chev(1)}</button></span>`)}
+    `<div class="v-tabs dp-mode" role="tablist"><button type="button" class="v-tab${isM?"":" on"}" data-dact="mode-w">주</button><button type="button" class="v-tab${isM?" on":""}" data-dact="mode-m">월</button></div><span class="dp-step"><button type="button" data-dact="prev" aria-label="이전 ${isM?"달":"주"}">${chev(0)}</button><select class="dp-sel-ym" aria-label="월">${(YMS.includes(selYm)?YMS:[selYm,...YMS]).map(m=>`<option value="${m}"${m===selYm?" selected":""}>${m.slice(0,4)}년 ${+m.slice(5)}월</option>`).join("")}</select>${isM?"":`<select class="dp-sel-wk" aria-label="주">${weeksOf(W.ym).map((m,i)=>`<option value="${m}"${m===W.mon?" selected":""}>${WN[i]} 주</option>`).join("")}</select>`}<button type="button" data-dact="next" aria-label="다음 ${isM?"달":"주"}">${chev(1)}</button></span>`)}
   <section class="dp-strip">
     ${cell("상담",num(R.total),"건",`하루 평균 ${wdN?(Math.round(R.total/wdN*10)/10).toLocaleString():0}건 · 영업일 ${wdN}일`,stack([["콜",calls],["채널",chat],["기타",etc]]))}
     ${cell("통화 시간",hms(R.s),"",`콜 ${num(calls)}건 · 건당 평균 ${ms(calls?R.s/calls:0)}`)}
@@ -14625,11 +14635,14 @@ root.addEventListener("click",e=>{
   const b=e.target.closest("[data-dact]");if(!b||!root.contains(b))return;const k=b.dataset.dact;
   if(k==="upload")openUpload();
   else if(k==="ship-1"||k==="ship1"){shipYm=addM(shipYm,k==="ship1"?1:-1);renderSales();}
-  else if(k==="mode-w"||k==="mode-m"){opsMode=k.slice(5);renderOps();}
-  else if(k==="prev"||k==="next"){const b=opsDate||lastDate(O.day)||today(),n=k==="next"?1:-1,ym=addM(b.slice(0,7),n);opsDate=opsMode==="m"?ym+"-"+pad(Math.min(+b.slice(8),+mEnd(ym+"-01").slice(8))):addD(b,7*n);renderOps();}
+  else if(k==="mode-w"||k==="mode-m"){const b=opsDate||lastDate(O.day)||today();opsMode=k.slice(5);if(opsMode==="m")setMonth(b.slice(0,7));else{const ym=b.slice(0,7),w=wkOf(b),ws=weeksOf(ym);setWeek(w.ym===ym?w.mon:w.ym<ym?ws[0]:ws[ws.length-1]);}}
+  else if(k==="prev"||k==="next"){const b=opsDate||lastDate(O.day)||today(),n=k==="next"?1:-1;if(opsMode==="m")setMonth(addM(b.slice(0,7),n));else setWeek(addD(monday(b),7*n));}
   else if(k==="copy"){const t=document.getElementById("dpSum")?.textContent||"";navigator.clipboard?.writeText(t).then(()=>{if(typeof showToast==="function")showToast("보고 요약을 복사했습니다.");});}
 });
-root.addEventListener("change",e=>{if(e.target.classList.contains("dp-date")){opsDate=e.target.value||null;renderOps();}});
+root.addEventListener("change",e=>{const t=e.target;
+  if(t.classList.contains("dp-sel-wk"))setWeek(t.value);
+  else if(t.classList.contains("dp-sel-ym")){if(opsMode==="m")setMonth(t.value);else{const cur=wkOf(opsDate||lastDate(O.day)||today()),ws=weeksOf(t.value);setWeek(ws[Math.min(cur.n,ws.length)-1]);}}
+});
 
 /* ---------- 자료 올리기 창 ---------- */
 let found=[];
@@ -14713,11 +14726,11 @@ g.prepend(cv);g.classList.add("auth-flowing");
 const W=160,H=100;
 /* [x, y, 반지름, 흔들림 x, 흔들림 y, 속도, 위상, 밝은 색, 어두운 색] */
 const B=[
-  [.18,.22,.62,.20,.16,.34,0.0,"255,150,195","150,48,110"],
-  [.82,.18,.55,.18,.20,.27,1.7,"255,186,150","120,52,90"],
-  [.70,.82,.66,.22,.14,.23,3.1,"196,160,255","76,46,150"],
-  [.22,.86,.52,.18,.18,.30,4.4,"255,128,170","110,30,80"],
-  [.50,.50,.42,.24,.22,.19,2.3,"170,200,255","40,70,150"]
+  [.18,.22,.62,.20,.16,1.257,0.0,"255,150,195","150,48,110"],
+  [.82,.18,.55,.18,.20,1.15,1.7,"255,186,150","120,52,90"],
+  [.70,.82,.66,.22,.14,1.05,3.1,"196,160,255","76,46,150"],
+  [.22,.86,.52,.18,.18,1.2,4.4,"255,128,170","110,30,80"],
+  [.50,.50,.42,.24,.22,.95,2.3,"170,200,255","40,70,150"]
 ];
 const dark=()=>document.documentElement.dataset.theme==="dark";
 let px=0,py=0,tx=0,ty=0;
