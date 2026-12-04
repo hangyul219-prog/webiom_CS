@@ -5414,6 +5414,7 @@ function renderCatList(){
   loadProducts();
   const q = catState.q.trim();
   const cats = [...new Set(PROD.map(p => p.cat))];
+  if(!catState.seeded && cats.length){ cats.forEach(c => catState.open.add(c)); catState.seeded = true; } /* 처음엔 모두 펼친 채로 */
   let html = "", shown = 0;
   cats.forEach(c => {
     if(!q && catState.cat !== "ALL" && catState.cat !== c) return;
@@ -6228,6 +6229,7 @@ function renderPoList(){
     return;
   }
   const cats = PO_CAT_ORDER.filter(c => PHONE.some(p => p.cat === c)).concat([...new Set(PHONE.map(p=>p.cat))].filter(c=>!PO_CAT_ORDER.includes(c)));
+  if(!poState.seeded && cats.length){ cats.forEach(c => poState.open.add(c)); poState.seeded = true; } /* 처음엔 모두 펼친 채로 */
   let html = "", shown = 0;
   cats.forEach(c => {
     if(!q && poState.cat !== "ALL" && poState.cat !== c) return;
@@ -12813,6 +12815,8 @@ if(fb())start();
 .content:has(>#crmApp.on)>.topbar,.content:has(>#crmApp.on)>main{display:none}
 .content:has(>#crmApp .v-modal-wrap),.content:has(>#retApp .v-modal-wrap){z-index:20}
 #crmApp .v-table{min-width:900px}
+#crmApp .v-list-page>.v-table-wrap>.v-table{width:100%}
+#crmApp .v-list-page>.v-table-wrap>.v-table td:nth-child(2){max-width:0;width:28%}#crmApp .v-list-page>.v-table-wrap>.v-table td:nth-child(3){max-width:0;width:34%}   /* 남는 폭을 이름·조건 칸이 나눠 써서 덜 잘린다 */
 #crmApp .c-num{text-align:right!important;font-variant-numeric:tabular-nums}
 #crmApp th.c-sort{cursor:pointer;user-select:none}#crmApp th.c-sort:hover{color:var(--v-ink)}#crmApp th.s-asc,#crmApp th.s-desc{color:var(--v-acc)}#crmApp th.s-asc::after{content:" ↑"}#crmApp th.s-desc::after{content:" ↓"}
 #crmApp .c-tbl th{position:sticky;top:0;z-index:2;background:var(--v-bg)}
