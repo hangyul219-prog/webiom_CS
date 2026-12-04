@@ -14875,7 +14875,7 @@ document.addEventListener("click",e=>{const f=e.target.closest(".side-fold");if(
 })();
 </script>
 <style id="pmSkin">
-/* ===== 제품 상세 창: 버전은 한 줄 분할 단추, 항목은 상자 없이 줄로 나눈다 ===== */
+/* ===== 제품 상세 창: 버전은 한 줄 분할 단추, 항목 상자는 그대로 ===== */
 .pm-vtabs{padding:12px 22px;border-bottom:1px solid var(--line-2)}
 .pm-seg{display:inline-flex;flex-wrap:wrap;gap:2px;padding:3px;border-radius:10px;background:var(--fill-2)}
 #pmVtabs .pm-vtab,#pmVtabs .pm-vtab.old,#pmVtabs .pm-vtab.planned{flex-direction:row;align-items:center;gap:7px;padding:6px 14px;border:0;border-radius:8px;background:transparent;color:var(--ink-2);box-shadow:none;filter:none;line-height:1.25}
@@ -14887,14 +14887,6 @@ document.addEventListener("click",e=>{const f=e.target.closest(".side-fold");if(
 #pmVtabs .pm-vtab.planned::before{background:#3a8ee6}
 [data-theme="dark"] #pmVtabs .pm-vtab.on,[data-theme="dark"] #pmVtabs .pm-vtab.old.on,[data-theme="dark"] #pmVtabs .pm-vtab.planned.on{background:#3a4251;color:#fff}
 .pm-oldbar{padding:9px 22px;background:color-mix(in srgb,#e0a800 10%,var(--surface));color:var(--ink);font-size:13px;font-weight:500;border-bottom:1px solid var(--line-2)}
-#pmInfo{padding:6px 26px 24px}
-#pmInfo .isec{margin:0;border:0;border-radius:0;box-shadow:none;background:transparent;padding:16px 0}
-#pmInfo .isec+.isec{border-top:1px solid var(--line-2)}
-#pmInfo .isec h4{padding:0;background:transparent;border:0;color:var(--ink);font-weight:600}
-#pmInfo .isec h4 small{font-weight:400;color:var(--muted)}
-#pmInfo .isec .copy{border:0;border-radius:999px;padding:4px 11px;background:var(--fill-2);color:var(--ink-2);font-weight:500}
-#pmInfo .isec .copy:hover{background:var(--line);color:var(--ink)}
-#pmInfo .isec .ib{padding:8px 0 0}
 </style>
 </body>
 </html>
