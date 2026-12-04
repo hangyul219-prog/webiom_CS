@@ -5369,6 +5369,12 @@ function vparts(v){
   if(m) return {main:m[1], sub:m[2]};
   return {main:v.label, sub:""};
 }
+/* 상품 창 제목 옆: 버전 칸에 이미 있는 말(예: "9/21 4차 입고분 변경예정")은 빼고 보여준다 */
+function pmTagsHtml(p){
+  const sq = x => String(x||"").replace(/\s+/g,"");
+  const vl = new Set((p.versions||[]).map(v => sq(v.label)));
+  return ptagsHtml({status:p.status, notes:(p.notes||[]).filter(n => !vl.has(sq(n)))});
+}
 function ptagsHtml(p){
   return (p.status||[]).map(s => `<span class="ptag end">${esc(s)}</span>`).join("")
     + (p.notes||[]).map(n => `<span class="ptag renew">${esc(n)}</span>`).join("");
@@ -5520,7 +5526,7 @@ async function openProduct(id, vi, startEditing){
   if(typeof ENH!=="undefined") ENH.pmAudit = null;
   if(pmEditing && typeof auditStartProduct==="function") auditStartProduct(p);
   { const hp = document.getElementById("pmHistoryPop"); if(hp){ hp.hidden = true; document.getElementById("pmAuditBtn").setAttribute("aria-expanded","false"); } }
-  pmCat.textContent = p.cat; pmTitle.textContent = p.name; pmTags.innerHTML = ptagsHtml(p);
+  pmCat.textContent = p.cat; pmTitle.textContent = p.name; pmTags.innerHTML = pmTagsHtml(p);
   pmEditBtn.classList.toggle("on", pmEditing); pmEditBtn.textContent = pmEditing ? "완료" : "수정";
   setVersion(Math.min(vi||0, p.versions.length-1));
   pm.classList.add("on"); pm.setAttribute("aria-hidden","false"); pushOverlay();
@@ -5539,10 +5545,10 @@ function closePm(){
 }
 function renderVTabs(){
   const p = pmState.p, vi = pmState.v, v = p.versions[vi];
-  pmVtabs.innerHTML = p.versions.map((x,i) => {
+  pmVtabs.innerHTML = '<div class="pm-seg">' + p.versions.map((x,i) => {
     const t = vparts(x);
     return `<button class="pm-vtab ${x.kind} ${i===vi?"on":""}" type="button" role="tab" aria-selected="${i===vi}" data-v="${i}"><b>${esc(t.main)}</b>${t.sub ? `<small>${esc(t.sub)}</small>` : ""}</button>`;
-  }).join("");
+  }).join("") + "</div>";
   pmVtabs.hidden = p.versions.length < 2 && !pmEditing;
   pmPanel.classList.toggle("is-old", v.kind === "old");
   pmOldbar.textContent = v.kind === "old" ? `${v.label} 표시사항입니다.` : "";
@@ -5653,11 +5659,11 @@ document.getElementById("efCatNew").addEventListener("input", e => {
 document.getElementById("efCatNew").addEventListener("blur", () => { renderCatList(); });
 document.getElementById("efStatus").addEventListener("input", e => {
   pmState.p.status = e.target.value.split(",").map(s=>s.trim()).filter(Boolean);
-  pmTags.innerHTML = ptagsHtml(pmState.p); renderCatList(); touchDirty();
+  pmTags.innerHTML = pmTagsHtml(pmState.p); renderCatList(); touchDirty();
 });
 document.getElementById("efNotes").addEventListener("input", e => {
   pmState.p.notes = e.target.value.split(",").map(s=>s.trim()).filter(Boolean);
-  pmTags.innerHTML = ptagsHtml(pmState.p); renderCatList(); touchDirty();
+  pmTags.innerHTML = pmTagsHtml(pmState.p); renderCatList(); touchDirty();
 });
 document.getElementById("efKw").addEventListener("input", e => { pmState.p.kw = e.target.value; touchDirty(); });
 document.getElementById("efDeleteProduct").addEventListener("click", async () => {
@@ -6806,7 +6812,7 @@ function renderRemoteChanges(){
     if(poModal.classList.contains("on")) renderPoList();
     if(pm.classList.contains("on") && pmState.p && !pmEditing){
       const updated=PROD.find(x=>x.id===pmState.p.id);
-      if(updated){ const vi=Math.min(pmState.v,Math.max(0,updated.versions.length-1)); pmState.p=updated; pmCat.textContent=updated.cat; pmTitle.textContent=updated.name; pmTags.innerHTML=ptagsHtml(updated); setVersion(vi); }
+      if(updated){ const vi=Math.min(pmState.v,Math.max(0,updated.versions.length-1)); pmState.p=updated; pmCat.textContent=updated.cat; pmTitle.textContent=updated.name; pmTags.innerHTML=pmTagsHtml(updated); setVersion(vi); }
     }
   },100);
 }
@@ -14868,5 +14874,27 @@ document.addEventListener("click",e=>{const f=e.target.closest(".side-fold");if(
   e.stopImmediatePropagation();e.preventDefault();vt(()=>{inFold=true;f.click();inFold=false;});},true);
 })();
 </script>
+<style id="pmSkin">
+/* ===== 제품 상세 창: 버전은 한 줄 분할 단추, 항목은 상자 없이 줄로 나눈다 ===== */
+.pm-vtabs{padding:12px 22px;border-bottom:1px solid var(--line-2)}
+.pm-seg{display:inline-flex;flex-wrap:wrap;gap:2px;padding:3px;border-radius:10px;background:var(--fill-2)}
+#pmVtabs .pm-vtab,#pmVtabs .pm-vtab.old,#pmVtabs .pm-vtab.planned{flex-direction:row;align-items:center;gap:7px;padding:6px 14px;border:0;border-radius:8px;background:transparent;color:var(--ink-2);box-shadow:none;filter:none;line-height:1.25}
+#pmVtabs .pm-vtab b{font-size:13px;font-weight:600}
+#pmVtabs .pm-vtab small{font-size:11.5px;font-weight:500;color:var(--muted);opacity:1}
+#pmVtabs .pm-vtab:hover{background:color-mix(in srgb,var(--surface) 55%,transparent)}
+#pmVtabs .pm-vtab.on,#pmVtabs .pm-vtab.old.on,#pmVtabs .pm-vtab.planned.on{background:var(--surface);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.1),0 0 0 .5px rgba(0,0,0,.05)}
+#pmVtabs .pm-vtab.old::before,#pmVtabs .pm-vtab.planned::before{content:"";width:7px;height:7px;border-radius:50%;flex:none;background:#e0a800}
+#pmVtabs .pm-vtab.planned::before{background:#3a8ee6}
+[data-theme="dark"] #pmVtabs .pm-vtab.on,[data-theme="dark"] #pmVtabs .pm-vtab.old.on,[data-theme="dark"] #pmVtabs .pm-vtab.planned.on{background:#3a4251;color:#fff}
+.pm-oldbar{padding:9px 22px;background:color-mix(in srgb,#e0a800 10%,var(--surface));color:var(--ink);font-size:13px;font-weight:500;border-bottom:1px solid var(--line-2)}
+#pmInfo{padding:6px 26px 24px}
+#pmInfo .isec{margin:0;border:0;border-radius:0;box-shadow:none;background:transparent;padding:16px 0}
+#pmInfo .isec+.isec{border-top:1px solid var(--line-2)}
+#pmInfo .isec h4{padding:0;background:transparent;border:0;color:var(--ink);font-weight:600}
+#pmInfo .isec h4 small{font-weight:400;color:var(--muted)}
+#pmInfo .isec .copy{border:0;border-radius:999px;padding:4px 11px;background:var(--fill-2);color:var(--ink-2);font-weight:500}
+#pmInfo .isec .copy:hover{background:var(--line);color:var(--ink)}
+#pmInfo .isec .ib{padding:8px 0 0}
+</style>
 </body>
 </html>
