@@ -14738,7 +14738,7 @@ go(page);
 :root[data-theme="dark"] .auth-gate.auth-flowing{background:#140d18}
 .auth-gate.auth-flowing .auth-bgblob,.auth-gate.auth-flowing::before{display:none}
 /* 로그인 창이 떠 있는 동안 뒤 화면 스크롤바를 숨긴다 */
-html:has(.auth-gate:not(.off)),html:has(.auth-gate:not(.off)) body{overflow:hidden!important}
+html:has(.auth-gate:not(.off)),html:has(.auth-gate:not(.off)) body{overflow:hidden!important;scrollbar-gutter:auto!important}
 .auth-gate .auth-flow{position:absolute;inset:0;z-index:-1;width:100%;height:100%;pointer-events:none}
 .auth-gate.auth-flowing .auth-foot{color:color-mix(in srgb,var(--ink) 62%,transparent)}
 </style>
