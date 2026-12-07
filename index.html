@@ -14584,8 +14584,9 @@ const NA={big:"–",unit:"",cls:""};
 function renderSales(){
   const P=period(DS[1],S.day),{base,a,e}=P,L=lastDate(S.day)||base;
   const R=sumSales(a,e),wdN=workDays(a,e),C=sameSpan(base,L,sumSales),cw=C.wOk?cmp(C.W1,C.W0,1):NA,cmm=C.mOk?cmp(C.M1,C.M0,1):NA;
-  const ws=monday(base),wd=["월","화","수","목","금","토","일"],wk=wd.map((n,i)=>[n,sumSales(addD(ws,i-7),addD(ws,i-7)),addD(ws,i)<=C.cb?sumSales(addD(ws,i),addD(ws,i)):0]),wMax=Math.max(1,...wk.flatMap(x=>[x[1],x[2]]));
-  const months={};for(const[d,g]of Object.entries(S.day)){const m=d.slice(0,7);months[m]=(months[m]||0)+g.pg+g.bank+g.term;}
+  const dsp=d=>{const g=S.day[d];return g?{c:g.pg+g.term,k:g.bank}:{c:0,k:0};},spl=x=>`카드 ${won(x.c)} / 계좌이체 ${won(x.k)}`;   /* 막대 숫자 상자에 넣을 결제수단별 금액 */
+  const ws=monday(base),wd=["월","화","수","목","금","토","일"],wk=wd.map((n,i)=>{const pd=addD(ws,i-7),cd=addD(ws,i),on=cd<=C.cb;return [n,sumSales(pd,pd),on?sumSales(cd,cd):0,dsp(pd),on?dsp(cd):{c:0,k:0}];}),wMax=Math.max(1,...wk.flatMap(x=>[x[1],x[2]]));
+  const months={},msp={};for(const[d,g]of Object.entries(S.day)){const m=d.slice(0,7);months[m]=(months[m]||0)+g.pg+g.bank+g.term;const x=msp[m]||(msp[m]={c:0,k:0});x.c+=g.pg+g.term;x.k+=g.bank;}
   const bm=base.slice(0,7),last12=Array.from({length:12},(_,i)=>addM(bm,i-11)),mMax=Math.max(1,...last12.map(m=>months[m]||0));
   const top5m=Object.entries(months).sort((a,b)=>b[1]-a[1]).slice(0,5);
   const src={card:0,bank:0};for(const[d,g]of Object.entries(S.day))if(d>=a&&d<=e){src.card+=g.pg+g.term;src.bank+=g.bank;}
@@ -14600,9 +14601,9 @@ function renderSales(){
   </section>
   <section class="dp-grid">
     <div class="dp-tile dp-w2"><div class="dp-th"><span>월별 매출</span><em>${last12[0].replace("-",".")}–${bm.replace("-",".")}</em></div>
-      <div class="dp-months">${last12.map((m,i)=>{const v=months[m]||0,p=i?months[last12[i-1]]||0:0;return `<div class="dp-mc${m===bm?" now":""}" data-tip="${m.replace("-",".")} · ${won(v)}${p&&v?` · 전월 대비 ${pctTxt(pct(v-p,p))}`:""}"><s>${man(v)}</s><i style="height:${Math.max(0,v)/mMax*100}%"></i><em>${m.slice(5)==="01"||i===0?m.slice(2,4)+"."+Number(m.slice(5)):Number(m.slice(5))+"월"}</em></div>`;}).join("")}</div></div>
+      <div class="dp-months">${last12.map((m,i)=>{const v=months[m]||0,p=i?months[last12[i-1]]||0:0;return `<div class="dp-mc${m===bm?" now":""}" data-tip="${m.replace("-",".")} · ${won(v)} · ${spl(msp[m]||{c:0,k:0})}${p&&v?` · 전월 대비 ${pctTxt(pct(v-p,p))}`:""}"><s>${man(v)}</s><i style="height:${Math.max(0,v)/mMax*100}%"></i><em>${m.slice(5)==="01"||i===0?m.slice(2,4)+"."+Number(m.slice(5)):Number(m.slice(5))+"월"}</em></div>`;}).join("")}</div></div>
     <div class="dp-tile"><div class="dp-th"><span>요일별 매출 <em>${md(ws)}–${md(addD(ws,6))}</em></span><span class="dp-legend"><i class="l"></i>지난주<i class="c"></i>이번 주</span></div>
-      <div class="dp-wk">${wk.map(([n,a,b])=>`<div class="dp-wkc" data-tip="${n}요일 · 지난주 ${won(a)} · 이번 주 ${won(b)}"><div class="dp-wkb"><i class="l" style="height:${a/wMax*100}%"></i><i class="c" style="height:${b/wMax*100}%"></i></div><em>${n}</em></div>`).join("")}</div></div>
+      <div class="dp-wk">${wk.map(([n,a,b,sa,sb])=>`<div class="dp-wkc" data-tip="${n}요일 · 지난주 ${won(a)} · ${spl(sa)} · 이번 주 ${won(b)} · ${spl(sb)}"><div class="dp-wkb"><i class="l" style="height:${a/wMax*100}%"></i><i class="c" style="height:${b/wMax*100}%"></i></div><em>${n}</em></div>`).join("")}</div></div>
     <div class="dp-tile dp-w2"><div class="dp-th"><span>출고 상위 5개 상품</span><em>${md(a)}–${md(e)}</em></div>${bars(shipTop,shipT,shipTop[0]?shipTop[0][1]:0,"dp-qty")}</div>
     <div class="dp-tile"><div class="dp-th"><span>매출이 가장 많았던 달</span></div>${bars(top5m.map(([m,v])=>[m.replace("-","."),v]),0,top5m[0]?top5m[0][1]:0,"dp-won")}</div>
   </section></div>`;
@@ -14898,6 +14899,8 @@ document.addEventListener("click",e=>{const f=e.target.closest(".side-fold");if(
 /* 대시보드 막대에 갖다대면 뜨는 숫자 상자(data-tip의 " · "를 줄로 나눠 보여준다) */
 .dp-tip{position:fixed;z-index:60;pointer-events:none;padding:8px 11px;border-radius:10px;background:var(--surface);box-shadow:0 6px 20px rgba(0,0,0,.14),0 0 0 .5px rgba(0,0,0,.08);font-size:12.5px;line-height:1.55;color:var(--ink-2);white-space:nowrap;font-variant-numeric:tabular-nums;opacity:0;translate:-50% calc(-100% - 8px);transition:opacity .12s ease-out}
 .dp-tip.on{opacity:1}
+#homeApp .dp-th .dp-legend{white-space:nowrap;flex:none}
+.dp-tip .dp-tip-sub{font-size:11.5px;color:var(--muted)}
 .dp-tip b{display:block;color:var(--ink);font-weight:600}
 #homeApp [data-tip]:hover .dp-wkb i,#homeApp .dp-mc[data-tip]:hover i{filter:brightness(.92)}
 </style>
@@ -14911,7 +14914,7 @@ document.addEventListener("pointerover",e=>{
   if(!el){if(cur)hide();return;}
   if(el===cur)return;cur=el;
   const [head,...rest]=el.dataset.tip.split(" · ");
-  tip.innerHTML="<b>"+esc(head)+"</b>"+rest.map(esc).join("<br>");
+  tip.innerHTML="<b>"+esc(head)+"</b>"+rest.map(x=>x.startsWith("카드 ")?'<span class="dp-tip-sub">'+esc(x)+"</span>":esc(x)).join("<br>");
   const r=el.getBoundingClientRect(),bars=[...el.querySelectorAll("i")].map(i=>i.getBoundingClientRect().top);
   const top=bars.length?Math.min(...bars):r.top;   /* 가장 높은 막대 바로 위에 띄운다 */
   const w=tip.offsetWidth/2+8;
