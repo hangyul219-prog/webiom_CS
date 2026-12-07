@@ -14594,7 +14594,7 @@ function renderSales(){
   const shipTop=Object.entries(ship).sort((a,b)=>b[1]-a[1]).slice(0,5),shipT=Object.values(ship).reduce((a,b)=>a+b,0);
   pS.innerHTML=`<div class="dp-wrap">${head("전화주문 매출",`${P.per} · 자료 ${L.replace(/-/g,".")}까지 · 카드·입금 결제액 기준`,picker(P))}
   <section class="dp-strip">
-    ${cell("매출",man(R),"원",`카드 ${man(src.card)}원 · 입금 ${man(src.bank)}원`,stack([["카드",src.card],["입금",src.bank]]))}
+    ${cell("매출",man(R),"원",`카드 ${man(src.card)}원 · 입금 ${man(src.bank)}원`,stack([["카드",src.card],["입금",src.bank]])).replace('<div class="dp-cell">',`<div class="dp-cell" data-tip="매출 ${md(a)}–${md(e)} · ${won(R)} · ${spl({c:src.card,k:src.bank})}">`)}
     ${cell("하루 평균",man(wdN?R/wdN:0),"원",`영업일 ${wdN}일 기준`)}
     ${cell("지난주 대비",cw.big,cw.unit,C.wOk?`${md(C.ws)}–${md(C.cb)} ${man(C.W1)}원 · 지난주 같은 요일까지 ${man(C.W0)}원`:"이 주는 아직 자료가 없습니다","",cw.cls)}
     ${cell("지난달 대비",cmm.big,cmm.unit,C.mOk?`${+C.ms1.slice(5,7)}월 1–${+C.cb.slice(8)}일 ${man(C.M1)}원 · 지난달 1–${+C.pmE.slice(8)}일 ${man(C.M0)}원`:"이 달은 아직 자료가 없습니다","",cmm.cls)}
@@ -14617,6 +14617,22 @@ function opsRange(a,b){
   for(const[d,g]of Object.entries(O.call))if(d>=a&&d<=b){r.n+=g.n||0;r.s+=g.s||0;for(const[k,v]of Object.entries(g.ag||{})){const x=r.ag[k]||(r.ag[k]=[0,0]);x[0]+=v[0];x[1]+=v[1];}}
   r.total=Object.values(r.t).reduce((x,y)=>x+y,0);return r;
 }
+let opsProd={p:{},per:""};
+/* 상품 칸을 누르면: 고른 기간의 전체 상품 문의량을 가나다순으로 */
+function openProdAll(){
+  document.getElementById("dpProd")?.remove();
+  const all=Object.entries(opsProd.p).sort((a,b)=>{const k=x=>x.replace(/^\([^)]*\)\s*/,"");return k(a[0]).localeCompare(k(b[0]),"ko");}),T=all.reduce((x,y)=>x+y[1],0),M=Math.max(1,...all.map(x=>x[1]));
+  const w=document.createElement("div");w.className="ui-dlg-wrap dp-modal";w.id="dpProd";
+  w.innerHTML=`<div class="ui-dlg dp-up dp-prod" role="dialog" aria-modal="true" aria-label="전체 상품 문의량"><h2 class="ui-dlg-t">전체 상품 문의량</h2>
+    <p class="ui-dlg-d">${esc(opsProd.per)} · 상품 ${all.length}개 · ${num(T)}건 · 가나다순</p>
+    <div class="dp-prod-list">${bars(all,T,M)}</div>
+    <div class="ui-dlg-b"><button type="button" class="ui-dlg-ok" data-u="close">닫기</button></div></div>`;
+  document.body.appendChild(w);
+  const close=()=>w.remove();
+  w.addEventListener("click",e=>{if(e.target===w||e.target.closest("[data-u=close]"))close();});
+  w.addEventListener("keydown",e=>{if(e.key==="Escape"){e.stopPropagation();close();}});
+  w.querySelector("[data-u=close]").focus();
+}
 function renderOps(){
   const P=period(DS[2],O.day),{base,a,b,e}=P,R=opsRange(a,e);
   /* 비교 끝은 마지막 자료일까지만: 자료가 아직 없는 기간은 0건이 아니라 '–'(비교 불가) */
@@ -14625,6 +14641,7 @@ function renderOps(){
   const calls=R.t["콜상담"]||0,chat=(R.t["채널상담(본사)"]||0)+(R.t["채널상담(벤더)"]||0),etc=R.t["기타"]||0,wdN=workDays(a,e);
   const sorted=o=>Object.entries(o).sort((x,y)=>y[1]-x[1]);
   const q=sorted(R.q).slice(0,8),c=sorted(R.c).slice(0,8),p=sorted(R.p).slice(0,8),pT=Object.values(R.p).reduce((x,y)=>x+y,0);
+  opsProd={p:R.p,per:P.per};
   const ags=Object.entries(R.ag).sort((x,y)=>y[1][0]-x[1][0]);
   const y=+base.slice(0,4),mon={};for(const[d,g]of Object.entries(O.day)){const k=d.slice(0,7);mon[k]=(mon[k]||0)+Object.values(g.t||{}).reduce((x,z)=>x+z,0);}
   const ys=Array.from({length:12},(_,i)=>[mon[(y-1)+"-"+pad(i+1)]||0,mon[y+"-"+pad(i+1)]||0]),yMax=Math.max(1,...ys.flat());
@@ -14643,7 +14660,7 @@ function renderOps(){
   <section class="dp-grid">
     <div class="dp-tile"><div class="dp-th"><span>문의유형</span></div>${bars(q,R.total,q[0]?q[0][1]:0)}</div>
     <div class="dp-tile"><div class="dp-th"><span>채널</span></div>${bars(c,R.total,c[0]?c[0][1]:0)}</div>
-    <div class="dp-tile"><div class="dp-th"><span>상품</span><em>상위 8개</em></div>${bars(p,pT,p[0]?p[0][1]:0)}</div>
+    <div class="dp-tile dp-click" data-dact="prod-all" role="button" tabindex="0" aria-label="전체 상품 문의량 보기"><div class="dp-th"><span>상품</span><em>상위 8개 · 전체 보기 ›</em></div>${bars(p,pT,p[0]?p[0][1]:0)}</div>
     <div class="dp-tile dp-w2"><div class="dp-th"><span>월별 상담</span><span class="dp-legend"><i class="l"></i>${y-1}년<i class="c"></i>${y}년</span></div>
       <div class="dp-yy">${ys.map(([pv,cv],i)=>`<div class="dp-yc" data-tip="${i+1}월 · ${y-1}년 ${num(pv)}건 · ${y}년 ${num(cv)}건${pv&&cv?` · 전년 대비 ${pctTxt(pct(cv-pv,pv))}`:""}"><div class="dp-wkb"><i class="l" style="height:${pv/yMax*100}%"></i><i class="c" style="height:${cv/yMax*100}%"></i></div><em>${i+1}월</em></div>`).join("")}</div></div>
     <div class="dp-tile"><div class="dp-th"><span>상담원별 통화</span><em>통화내역</em></div>${bars(ags.map(([k,v])=>[k,v[0]]),R.n,Math.max(1,...ags.map(x=>x[1][0])))}</div>
@@ -14663,8 +14680,10 @@ root.addEventListener("click",e=>{
   if(k==="upload")openUpload();
   else if(k==="mode-w"||k==="mode-m"){const st=DS[page],b=st.d||lastDate(srcDay())||today();st.m=k.slice(5);if(st.m==="m")setMonth(b.slice(0,7));else{const ym=b.slice(0,7),w=wkOf(b),ws=weeksOf(ym);setWeek(w.ym===ym?w.mon:w.ym<ym?ws[0]:ws[ws.length-1]);}}
   else if(k==="prev"||k==="next"){const st=DS[page],b=st.d||lastDate(srcDay())||today(),n=k==="next"?1:-1;if(st.m==="m")setMonth(addM(b.slice(0,7),n));else setWeek(addD(monday(b),7*n));}
+  else if(k==="prod-all")openProdAll();
   else if(k==="copy"){const t=document.getElementById("dpSum")?.textContent||"";navigator.clipboard?.writeText(t).then(()=>{if(typeof showToast==="function")showToast("보고 요약을 복사했습니다.");});}
 });
+root.addEventListener("keydown",e=>{if((e.key==="Enter"||e.key===" ")&&e.target.matches?.(".dp-click")){e.preventDefault();e.target.click();}});
 root.addEventListener("change",e=>{const t=e.target;
   if(t.classList.contains("dp-sel-wk"))setWeek(t.value);
   else if(t.classList.contains("dp-sel-ym")){const st=DS[page];if(st.m==="m")setMonth(t.value);else{const cur=wkOf(st.d||lastDate(srcDay())||today()),ws=weeksOf(t.value);setWeek(ws[Math.min(cur.n,ws.length)-1]);}}
@@ -14900,6 +14919,19 @@ document.addEventListener("click",e=>{const f=e.target.closest(".side-fold");if(
 .dp-tip{position:fixed;z-index:60;pointer-events:none;padding:8px 11px;border-radius:10px;background:var(--surface);box-shadow:0 6px 20px rgba(0,0,0,.14),0 0 0 .5px rgba(0,0,0,.08);font-size:12.5px;line-height:1.55;color:var(--ink-2);white-space:nowrap;font-variant-numeric:tabular-nums;opacity:0;translate:-50% calc(-100% - 8px);transition:opacity .12s ease-out}
 .dp-tip.on{opacity:1}
 #homeApp .dp-th .dp-legend{white-space:nowrap;flex:none}
+#homeApp .dp-click{cursor:pointer;transition:box-shadow .16s ease-out}
+#homeApp .dp-click:hover{box-shadow:0 0 0 .5px rgba(0,0,0,.08),0 6px 20px rgba(0,0,0,.08)!important}
+#homeApp .dp-click .dp-th em{color:var(--brand)}
+.dp-prod{width:min(620px,100%)}
+.dp-prod-list{max-height:min(60vh,560px);overflow:auto;margin-top:12px;padding-right:6px}
+.dp-prod-list .dp-rows{display:flex;flex-direction:column;gap:2px}
+.dp-prod-list .dp-row{display:grid;grid-template-columns:minmax(0,14em) minmax(0,1fr) auto 3.6em;align-items:center;gap:10px;font-size:13px;padding:4px 0}
+.dp-prod-list .dp-k{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:var(--ink-2)}
+.dp-prod-list .dp-track{height:8px;border-radius:4px;background:var(--fill-2);overflow:hidden}
+.dp-prod-list .dp-track i{display:block;height:100%;border-radius:4px;background:var(--brand);opacity:.85}
+.dp-prod-list b{font-weight:600;color:var(--ink);text-align:right;font-variant-numeric:tabular-nums}
+.dp-prod-list em{font-style:normal;color:var(--muted);text-align:right;font-variant-numeric:tabular-nums}
+.dp-prod-list .dp-none{padding:18px 0;color:var(--muted);font-size:13px;text-align:center}
 .dp-tip .dp-tip-sub{font-size:11.5px;color:var(--muted)}
 .dp-tip b{display:block;color:var(--ink);font-weight:600}
 #homeApp [data-tip]:hover .dp-wkb i,#homeApp .dp-mc[data-tip]:hover i{filter:brightness(.92)}
@@ -14915,7 +14947,7 @@ document.addEventListener("pointerover",e=>{
   if(el===cur)return;cur=el;
   const [head,...rest]=el.dataset.tip.split(" · ");
   tip.innerHTML="<b>"+esc(head)+"</b>"+rest.map(x=>x.startsWith("카드 ")?'<span class="dp-tip-sub">'+esc(x)+"</span>":esc(x)).join("<br>");
-  const r=el.getBoundingClientRect(),bars=[...el.querySelectorAll("i")].map(i=>i.getBoundingClientRect().top);
+  const r=el.getBoundingClientRect(),bars=[...el.querySelectorAll(".dp-wkb i,.dp-mc>i")].map(i=>i.getBoundingClientRect().top);
   const top=bars.length?Math.min(...bars):r.top;   /* 가장 높은 막대 바로 위에 띄운다 */
   const w=tip.offsetWidth/2+8;
   tip.style.left=Math.min(innerWidth-w,Math.max(w,r.left+r.width/2))+"px";
