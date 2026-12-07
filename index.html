@@ -14532,10 +14532,12 @@ function detect(rows){
   const hb=findHead(rows,["입금자명","입금액"]),bc=hb?hb.col:n=>({날짜:0,판매처:1,입금자명:2,입금액:3,주문상품명:4,수량:5,내용:6,입금날짜:7,입금확인:8,비고:9})[n]??-1;
   const body=rows.slice(hb?hb.i+1:0),looks=r=>toISO(r[bc("입금날짜")]||r[bc("날짜")])&&digits(r[bc("입금액")])!=null;
   if(body.length&&body.filter(looks).length>=Math.max(1,body.length*.6)){
-    const K=keyer(),out=[];let skip=0;
-    for(const r of body){if(!looks(r))continue;const d=toISO(r[bc("입금날짜")]),a=digits(r[bc("입금액")]);if(!d){skip++;continue;}   /* 엑셀과 같이 입금날짜가 있는 줄만 매출로 본다 */
+    const K=keyer(),out=[];let skip=0,other=0;
+    /* 입금확인 시트엔 홈쇼핑 등 다른 판매처도 섞여 있어, 판매처에 '전화주문'이 든 줄만 올린다(판매처 칸이 없으면 줄 전체에서 찾는다) */
+    const isPhone=r=>String(bc("판매처")>=0?r[bc("판매처")]??"":r.join(" ")).replace(/\s+/g,"").includes("전화주문");
+    for(const r of body){if(!looks(r))continue;if(!isPhone(r)){other++;continue;}const d=toISO(r[bc("입금날짜")]),a=digits(r[bc("입금액")]);if(!d){skip++;continue;}   /* 엑셀과 같이 입금날짜가 있는 줄만 매출로 본다 */
       out.push({k:K([toISO(r[bc("날짜")])||"",r[bc("판매처")]||"",r[bc("입금자명")]||"",a,r[bc("주문상품명")]||"",r[bc("수량")]||"",r[bc("내용")]||"",d,r[bc("입금확인")]||"",r[bc("비고")]||""].map(x=>String(x).trim()).join("|")),d,a});}
-    return {type:"bank",label:"입금",rows:out,skip};
+    return {type:"bank",label:"입금(전화주문)",rows:out,skip,other};
   }
   return null;
 }
@@ -14776,7 +14778,7 @@ function rangeOf(rows){const ds=rows.map(r=>r.d).sort();return ds.length?(ds[0]=
 function showFound(){
   const box=document.querySelector("#dpUp .dp-found");if(!box)return;
   box.innerHTML=found.map(f=>f.bad?`<div class="dp-f bad"><b>${esc(f.name)}</b><span>${esc(f.err||"어떤 자료인지 알아보지 못했습니다. 받은 파일 그대로인지 확인해 주세요.")}</span></div>`
-    :`<div class="dp-f"><b>${esc(f.label)}</b><span>${esc(f.name)} · ${num(f.rows.length)}건 · ${rangeOf(f.rows)}${f.type==="pg"||f.type==="bank"?" · 합계 "+won(f.rows.reduce((a,r)=>a+r.a,0)):""}${f.type==="call"&&f.skip?` · 연결 안 된 통화 ${num(f.skip)}건 제외`:""}${f.type==="bank"&&f.skip?` · 입금날짜 없는 ${num(f.skip)}건 제외`:""}${f.type==="crm"||f.type==="call"?" · 이 날짜들은 새 자료로 바뀝니다":""}</span></div>`).join("");
+    :`<div class="dp-f"><b>${esc(f.label)}</b><span>${esc(f.name)} · ${num(f.rows.length)}건 · ${rangeOf(f.rows)}${f.type==="pg"||f.type==="bank"?" · 합계 "+won(f.rows.reduce((a,r)=>a+r.a,0)):""}${f.type==="call"&&f.skip?` · 연결 안 된 통화 ${num(f.skip)}건 제외`:""}${f.type==="bank"&&f.other?` · 전화주문 아닌 ${num(f.other)}건 제외`:""}${f.type==="bank"&&f.skip?` · 입금날짜 없는 ${num(f.skip)}건 제외`:""}${f.type==="crm"||f.type==="call"?" · 이 날짜들은 새 자료로 바뀝니다":""}</span></div>`).join("");
   const ok=document.querySelector("#dpUp [data-u=save]");if(ok)ok.disabled=!found.some(f=>!f.bad&&f.rows.length);
 }
 async function save(){
