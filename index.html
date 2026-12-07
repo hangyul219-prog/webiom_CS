@@ -14592,7 +14592,7 @@ function renderSales(){
   const src={card:0,bank:0};for(const[d,g]of Object.entries(S.day))if(d>=a&&d<=e){src.card+=g.pg+g.term;src.bank+=g.bank;}
   const ship={};for(const x of S.ship)if(x.d>=a&&x.d<=e)ship[x.p]=(ship[x.p]||0)+(+x.q||0);
   const shipTop=Object.entries(ship).sort((a,b)=>b[1]-a[1]).slice(0,5),shipT=Object.values(ship).reduce((a,b)=>a+b,0);
-  pS.innerHTML=`<div class="dp-wrap">${head("전화주문 매출",`${P.per} · 자료 ${L.replace(/-/g,".")}까지 · 카드·입금 결제액 기준`,picker(P))}
+  pS.innerHTML=`<div class="dp-wrap">${head("전화주문 매출",`${P.per} · 자료 ${L.replace(/-/g,".")}까지`,picker(P))}
   <section class="dp-strip">
     ${cell("매출",man(R),"원",`카드 ${man(src.card)}원 · 입금 ${man(src.bank)}원`,stack([["카드",src.card],["입금",src.bank]])).replace('<div class="dp-cell">',`<div class="dp-cell" data-tip="매출 ${md(a)}–${md(e)} · ${won(R)} · ${spl({c:src.card,k:src.bank})}">`)}
     ${cell("하루 평균",man(wdN?R/wdN:0),"원",`영업일 ${wdN}일 기준`)}
@@ -14653,7 +14653,7 @@ function renderOps(){
   pO.innerHTML=`<div class="dp-wrap">${head("CS 운영통계",`${per} · 자료 ${lastDate(O.day).replace(/-/g,".")||"없음"}까지`,picker(P))}
   <section class="dp-strip">
     ${cell("상담",num(R.total),"건",`하루 평균 ${wdN?(Math.round(R.total/wdN*10)/10).toLocaleString():0}건 · 영업일 ${wdN}일`,stack([["콜",calls],["채널",chat],["기타",etc]]))}
-    ${cell("통화 시간",hms(R.s),"",`콜 ${num(calls)}건 · 건당 평균 ${ms(calls?R.s/calls:0)}`)}
+    ${cell("통화 시간",hms(R.s),"",`콜 ${num(calls)}건`)}
     ${cell("지난주 대비",cw.big,cw.unit,wOk?`${md(ws)}–${md(cb)} ${num(W1)}건 · 지난주 같은 요일까지 ${num(W0)}건`:"이 주는 아직 자료가 없습니다")}
     ${cell("지난달 대비",cm.big,cm.unit,mOk?`${+ms1.slice(5,7)}월 1–${+cb.slice(8)}일 ${num(M1)}건 · 지난달 1–${+pmE.slice(8)}일 ${num(M0)}건`:"이 달은 아직 자료가 없습니다")}
   </section>
