@@ -3285,6 +3285,13 @@ html:root #poList .pva-cell b{font-size:18px;font-weight:700;letter-spacing:-.01
 html:root #poList .pva-cell small{font-size:12px;color:var(--muted);opacity:.85}
 html:root #poList .pva-gift{font-size:12px;font-weight:700;color:var(--ok,#1a9e6b)}
 html:root #poList .pva-bonus{max-width:140px;margin-top:3px;overflow:hidden;text-overflow:ellipsis;font-size:11px;font-weight:600;color:var(--brand)}
+html:root #poList .pp-sec{margin:0 0 16px;padding:16px 0 0;border-radius:16px;background:var(--surface);box-shadow:0 0 0 .5px rgba(0,0,0,.09),0 1px 2px rgba(0,0,0,.04)}
+html:root #poList .pp-sec-h{margin:0;padding:0 20px 4px;font-size:16px;font-weight:700;color:var(--ink)}
+html:root #poList .pva-pic:empty{display:none}
+html:root #poList .pp-cell{cursor:default}html:root #poList .pp-cell:hover{background:transparent}
+html:root #poList .pp-off{font-size:12px;font-weight:700;color:#d63b3b}
+html:root #poList .pp-orig{font-size:12px;color:var(--muted);text-decoration:line-through}
+:root[data-theme="dark"] #poList .pp-off{color:#ff6b6b}
 html:root #poList .pva-none{color:var(--muted);opacity:.45;font-size:18px}
 html:root #poList .pva-x{position:absolute;right:8px;top:50%;transform:translateY(-50%);display:flex;gap:4px;white-space:nowrap}
 html:root #poList .pva-x :is(.po-link,.po-edit-btn){opacity:0;transition:opacity .12s}
@@ -6425,16 +6432,37 @@ function promoCell(v,f){
   if(f === "gift") return `+${v}개`;
   return esc(String(v));
 }
+/* 프로모션도 일반 가격표와 같은 비교표로: 줄은 상품, 칸은 주문 수량. 엑셀 열 이름으로 값을 찾는다. */
+function promoMatrixHtml(s, items){
+  const col = test => s.cols.findIndex(test);
+  const iQ = col(c => c.f === "qty"), iRecv = s.cols.findIndex((c,i) => c.f === "qty" && i !== iQ), iGift = col(c => c.f === "gift");
+  const iOrig = col(c => c.h === "기존가" || c.h === "가격"), iSale = col(c => c.cls === "po-price"), iUnit = col(c => c.cls === "po-unit");
+  const iOff = col(c => c.h === "총 할인"), iText = col(c => c.cls === "pp-text");
+  const qs = [...new Set(items.flatMap(it => it.rows.map(r => Number(r[iQ]))))].sort((a,b) => a-b);
+  const gv = i => `style="--g0:${(i/qs.length).toFixed(3)};--g1:${((i+1)/qs.length).toFixed(3)}"`;
+  const pre = poNamePrefix(items.map(it => String(it.name)));
+  const val = (r,i) => i < 0 ? null : r[i];
+  const pic = name => { loadProducts(); const k = pnorm(name), pr = PROD.find(p => pnorm(p.name) === k), src = pr ? cardThumbSrc(pr) : ""; return src ? `<img loading="lazy" decoding="async" alt="" src="${src}">` : ""; };
+  const head = `<tr><th class="pva-p">상품</th>${qs.map((q,i) => `<th class="pva-q" ${gv(i)}>${q}개</th>`).join("")}</tr>`;
+  const rows = items.map(it => `<tr><th class="pva-p" scope="row"><span class="pva-pic">${pic(it.name)}</span><span class="pva-nm">${pre?`<small>${esc(pre.trim())}</small>`:""}<b>${esc(pre ? String(it.name).slice(pre.length).trim() : it.name)}</b></span></th>${qs.map((q,qi) => {
+    const r = it.rows.find(x => Number(x[iQ]) === q);
+    if(!r) return `<td class="pva-q pva-none" ${gv(qi)}><span aria-label="없음">·</span></td>`;
+    const gift = iGift >= 0 ? Number(val(r,iGift)) || 0 : (iRecv >= 0 ? (Number(val(r,iRecv)) || 0) - q : 0);
+    const sale = val(r,iSale), orig = val(r,iOrig), unit = val(r,iUnit), off = val(r,iOff), text = val(r,iText);
+    const main = typeof sale === "number" ? sale : orig;
+    const showOrig = typeof sale === "number" && typeof orig === "number" && orig !== sale;
+    return `<td class="pva-q" ${gv(qi)}><div class="pva-cell pp-cell">${gift>0?`<span class="pva-gift">+${gift} 증정</span>`:""}${typeof off === "number" && off > 0 ? `<span class="pp-off">${Math.round(off*100)}% 할인</span>` : ""}<b>${typeof main === "number" ? poNum(main) : esc(String(main ?? ""))}</b>${showOrig?`<s class="pp-orig">${poNum(orig)}</s>`:""}${typeof unit === "number" ? `<small>개당 ${poNum(unit)}</small>` : ""}${text?`<span class="pva-bonus" title="${esc(String(text))}">+ ${esc(String(text))}</span>`:""}</div></td>`;
+  }).join("")}</tr>`).join("");
+  return `<div class="pva-wrap"><table class="pva pp-mx">${head}${rows}</table></div>`;
+}
 function promoListHtml(q){
   const P = loadPromo(); let shown = 0;
   const secs = P.sections.map(s => {
     const items = s.items.filter(it => poMatchText({name:it.name, cat:[s.name, s.cat || ""].join(" ")}, q));
     if(!items.length) return "";
     shown += items.length;
-    const head = s.cols.map(c => `<th${c.cls === "pp-text" ? ' class="pp-text"' : ""}>${esc(c.h)}</th>`).join("");
-    const cards = items.map(it => `<article class="po-card pp-card"><div class="po-card-h"><b>${esc(it.name)}</b></div><div class="ntab-wrap"><table class="po-table pp-table"><thead><tr>${head}</tr></thead><tbody>${it.rows.map(r => `<tr>${s.cols.map((c,i) => `<td${c.cls ? ` class="${c.cls}"` : ""}>${promoCell(r[i], c.f)}</td>`).join("")}</tr>`).join("")}</tbody></table></div></article>`).join("");
     const dup = items.length === 1 && items[0].name === s.name;
-    return `<section class="pp-sec">${dup ? "" : `<h3 class="pp-sec-h">${esc(s.name)}</h3>`}<div class="po-grid pp-grid">${cards}</div></section>`;
+    return `<section class="pp-sec">${dup ? "" : `<h3 class="pp-sec-h">${esc(s.name)}</h3>`}${promoMatrixHtml(s, items)}</section>`;
   }).join("");
   const top = `<div class="pp-top"><b>${esc(P.title || "프로모션 가격표")}</b>${P.note ? `<span class="pp-note">${esc(P.note)}</span>` : ""}</div>`;
   /* 운영 안내 시트의 '기간 · 발송' 그대로. 첫 줄(행사 기간)을 크게 보인다. */
