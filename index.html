@@ -15394,7 +15394,7 @@ addEventListener("scroll",hide,true);
 <script id="tabsScript">
 /* ---------- 열린 메뉴 탭 (크롬 탭처럼) ----------
    왼쪽 메뉴로 연 화면을 맨 위 탭 줄에 모아 두고, 누르면 그 화면으로 바로 돌아간다.
-   각 화면의 필터·선택은 원래 화면 상태(S)에 남아 있고, 여기서는 스크롤 위치와 FAQ 카테고리·검색어를 기억해 되돌린다.
+   각 화면의 필터·선택은 원래 화면 상태(S)에 남아 있고, 여기서는 FAQ 카테고리·검색어만 기억해 되돌린다.
    탭 목록은 이 브라우저에 저장(webiom_tabs_v1)해 새로고침해도 남는다. */
 (()=>{
 const TABS=[["home","homeNavBtn","홈"],["faq","homeBtn","FAQ"],["cat","openCatalogBtn","제품정보"],["po","openPhoneBtn","전화주문 가격표"],["ret","openReturnBtn","반품 관리"],["voc","openVocBtn","VOC"],["crm","openCrmBtn","CRM 관리"]];
@@ -15404,7 +15404,7 @@ const on=id=>!!document.getElementById(id)?.classList.contains("on");
 /* 지금 보이는 화면: syncSideMenu와 같은 기준 */
 const current=()=>on("catModal")?"cat":on("poModal")?"po":on("retApp")?"ret":on("homeApp")?"home":on("vocApp")?"voc":on("crmApp")?"crm":"faq";
 let open=[];try{open=JSON.parse(localStorage.getItem(KEY)||"[]").filter(k=>BY[k]);}catch(_){}
-let cur=current(),busy=false;const scroll={},faqState={};
+let cur=current();const faqState={};
 if(!open.includes(cur))open.push(cur);
 const bar=document.createElement("div");bar.className="tabbar";bar.setAttribute("role","tablist");bar.setAttribute("aria-label","열린 메뉴");
 content.prepend(bar);
@@ -15416,13 +15416,12 @@ function draw(){
 }
 function go(k){
   if(k===cur)return;
-  busy=true;
   if(k==="faq"){
     const st=faqState;document.getElementById("homeBtn").click();
     /* FAQ 버튼은 '전체'로 돌아가므로, 보던 카테고리·검색어를 되살린다 */
     if(st.cat!==undefined&&typeof renderCats==="function"){activeCat=st.cat;searchEl.value=st.q||"";renderCats();render();renderHits();}
   }else document.getElementById(BY[k][1])?.click();
-  busy=false;settle();
+  settle();
 }
 /* 화면이 바뀌면(왼쪽 메뉴·탭·다른 화면의 링크 어느 쪽이든) 탭을 맞춘다 */
 function settle(){
@@ -15431,16 +15430,14 @@ function settle(){
   const was=cur;cur=k;
   if(!open.includes(k)){const i=open.indexOf(was);open.splice(i<0?open.length:i+1,0,k);}
   draw();
-  const y=scroll[k]||0;requestAnimationFrame(()=>requestAnimationFrame(()=>window.scrollTo(0,y)));
 }
-addEventListener("scroll",()=>{scroll[cur]=window.scrollY;},{passive:true});
-let t=0;const mo=new MutationObserver(()=>{if(busy)return;cancelAnimationFrame(t);t=requestAnimationFrame(settle);});
+let t=0;const mo=new MutationObserver(()=>{cancelAnimationFrame(t);t=requestAnimationFrame(settle);});
 for(const id of ["catModal","poModal","retApp","homeApp","vocApp","crmApp"]){const el=document.getElementById(id);if(el)mo.observe(el,{attributes:true,attributeFilter:["class"]});}
 /* 뒤에 만들어지는 화면(#retApp 등)도 잡는다 */
 new MutationObserver(()=>{for(const id of ["retApp","homeApp","vocApp","crmApp"]){const el=document.getElementById(id);if(el&&!el._tabObs){el._tabObs=1;mo.observe(el,{attributes:true,attributeFilter:["class"]});}}}).observe(content,{childList:true});
 function closeTab(k){
   const i=open.indexOf(k);if(i<0||open.length<2)return;
-  open.splice(i,1);delete scroll[k];
+  open.splice(i,1);
   if(k===cur)go(open[Math.min(i,open.length-1)]);else draw();
 }
 bar.addEventListener("click",e=>{
