@@ -3141,6 +3141,30 @@ body{background:linear-gradient(180deg,#f2f2f5 0%,#e6e6ea 100%) fixed}
 /* 화면별 단색 바닥을 걷어 금속 바탕이 보이게 */
 #vocApp,#retApp,#crmApp,#homeApp,#dOps,:is(#vocApp,#retApp,#crmApp,#homeApp) .v-main,.content>.bigm .bigm-panel{background:transparent!important}
 
+/* ===== 화면 제목 줄 통일 = 왼쪽 제목 · 오른쪽 검색 · 맨 오른쪽 주요 버튼 ===== */
+@media (min-width:1001px){
+  html:root .topbar{display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding-top:27px!important}
+  html:root .topbar>.page-head,html:root .topbar>.search-row{display:contents}
+  html:root .topbar #meta{order:0;margin-right:auto}
+  html:root .topbar .search-box{order:1;flex:0 0 320px;height:40px}
+  html:root .topbar #vocTemplateBtn{order:2;margin-left:0}
+  html:root .topbar>:is(#netBanner,#migBanner){order:9;flex:1 0 100%}
+  html:root .topbar #moreMenu{order:3}
+  html:root .topbar #addFaqBtn{order:4}
+  html:root .topbar :is(#vocTemplateBtn,#moreBtn,#addFaqBtn){height:40px}
+  html:root .content>.bigm .bigm-panel{display:grid;grid-template-columns:auto 1fr;grid-template-rows:auto auto minmax(0,1fr)}
+  html:root .content>.bigm .bigm-panel>*{grid-column:1/-1}
+  html:root .content>.bigm .bigm-head{grid-column:1;grid-row:1;padding-top:27px;padding-bottom:14px}
+  html:root .content>.bigm .bigm-tools{grid-column:2;grid-row:1;justify-content:flex-end;flex-wrap:nowrap;padding:27px 32px 14px 0;gap:12px}
+  html:root .content>.bigm .bigm-search{flex:0 0 320px;height:40px}
+  html:root .content>.bigm .bigm-tools .chip{height:40px}
+  html:root :is(#retApp,#crmApp) .v-title,html:root .topbar .meta-title{font-size:28px!important}
+  html:root #crmApp .v-page:not(.v-detail){padding-top:27px!important}
+  html:root #homeApp .dp-head{margin-top:0}
+  html:root #homeApp .dp-nav{top:76px}
+  html:root #homeApp .dp-tools{margin-right:172px}
+}
+
 /* FAQ 사이드바 분류에는 숫자를 보이지 않음 */
 .side :is(.cat,.cat-group-btn) .n{display:none!important}
 
