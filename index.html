@@ -4820,13 +4820,13 @@ function toggleFaqHistory(){
 }
 
 /* FAQ 상세 팝업 */
-let faqDetailIndex = null;
+let faqDetailIndex = null, faqDetailItem = null;   /* 번호는 다른 사람이 FAQ를 지우면 밀리므로, 무엇을 열었는지는 항목(_id)으로 기억한다 */
 let faqDetailLastFocus = null;
 function openFaqDetail(idx,term=""){
   idx = Number(idx);
   const item = FAQ_DATA[idx];
   if(!item) return;
-  faqDetailIndex = idx;
+  faqDetailIndex = idx; faqDetailItem = item;
   faqDetailLastFocus = document.activeElement;
   rememberRecent(item);
   const {title} = qLines(item);
@@ -4850,7 +4850,7 @@ function closeFaqDetail(restoreFocus=true){
   closeFaqHistory();
   faqDetail.classList.remove("on");
   faqDetail.setAttribute("aria-hidden","true");
-  faqDetailIndex = null;
+  faqDetailIndex = null; faqDetailItem = null;
   let focusTarget = faqDetailLastFocus;
   faqDetailLastFocus = null;
   /* 즐겨찾기가 바뀌었으면 목록 전체를, 아니면 '최근 본 항목'만 다시 그린다. */
@@ -4861,7 +4861,8 @@ function closeFaqDetail(restoreFocus=true){
   }
 }
 function currentFaqDetailItem(){
-  return faqDetailIndex === null ? null : FAQ_DATA[faqDetailIndex];
+  const it = faqDetailItem; if(!it) return null;
+  return (it._id && FAQ_DATA.find(x=>x._id===it._id)) || (FAQ_DATA.includes(it) ? it : null);
 }
 document.getElementById("faqDetailClose").addEventListener("click",()=>closeFaqDetail());
 document.getElementById("faqDetailScrim").addEventListener("click",()=>closeFaqDetail());
@@ -4876,14 +4877,12 @@ document.getElementById("faqDetailPin").addEventListener("click",()=>{
 faqDetailCopyA.addEventListener("click",e=>{const item=currentFaqDetailItem();if(item)doCopyAnswer(item,e.currentTarget,false);});
 faqDetailCopyQA.addEventListener("click",e=>{const item=currentFaqDetailItem();if(item)doCopyAnswer(item,e.currentTarget,true);});
 document.getElementById("faqDetailEdit").addEventListener("click",()=>{
-  if(faqDetailIndex===null) return;
-  const idx=faqDetailIndex;
+  const idx=FAQ_DATA.indexOf(currentFaqDetailItem()); if(idx<0) return;
   closeFaqDetail(false);
   setTimeout(()=>openForm(idx),80);
 });
 document.getElementById("faqDetailDelete").addEventListener("click",async ()=>{
-  if(faqDetailIndex===null) return;
-  const idx=faqDetailIndex;
+  const idx=FAQ_DATA.indexOf(currentFaqDetailItem()); if(idx<0) return;
   /* 다른 사람이 수정 창을 열어 둔 항목을 지우면 그 사람이 입력하던 내용이 사라진다. */
   if(typeof isRemoteEditing==="function" && isRemoteEditing("faq",kindId("faq",FAQ_DATA[idx],idx))){showToast("다른 접속자가 이 FAQ를 수정 중이라 지금은 삭제할 수 없습니다.");return;}
   const target=FAQ_DATA[idx];
@@ -10669,6 +10668,7 @@ const photosOf=it=>Object.entries(it.photos||{}).sort((a,b)=>(a[1].at||0)-(b[1].
 const S={view:"list",prev:"list",openId:null,started:false,loaded:false,err:"",
   filter:{cat:"",q:"",channel:"",product:"",fault:"",resolution:"",status:"",assignee:"",aged:false,major:false,from:"",to:""},board:{group:"cat",preset:"all",from:"",to:""},boardMore:new Set(),sel:new Set(),viewId:"",commentDraft:{},me:"",cellEdit:false,
   sort:{key:"receivedAt",dir:-1},limit:200,limitN:5000,capped:false,boardCat:"",period:"all",deferred:false};
+let optBase=null,optSaved=false;   /* 옵션 화면을 연 때의 값(저장할 때 내가 바꾼 목록만 쓰려고), 서버에 옵션이 있는지 */
 let items=new Map(),options=DEFAULT_OPTIONS,draft=null,root,main,pop=null,saveState="";
 const pending={},timers={},retryMs={},unsaved=new Map(),thumbCache=new Map(),imageCache=new Map();
 let uploading=0;
@@ -10703,7 +10703,7 @@ const fmtTs=t=>{if(!t)return "";const d=new Date(t);return `${d.getFullYear()}.$
 const fmtVal=(f,v)=>{if(norm(v)===null)return "(없음)";if(f==="major")return v?"예":"아니오";return Array.isArray(v)?v.join(", "):String(v);};
 
 /* ---------- 서버 연결 ---------- */
-function applyOptions(v){options=v?{cats:listOf(v.cats).map(c=>({name:c.name,subs:listOf(c.subs)})),faults:listOf(v.faults),channels:listOf(v.channels),products:listOf(v.products),assignees:listOf(v.assignees),
+function applyOptions(v){optSaved=!!v;options=v?{cats:listOf(v.cats).map(c=>({name:c.name,subs:listOf(c.subs)})),faults:listOf(v.faults),channels:listOf(v.channels),products:listOf(v.products),assignees:listOf(v.assignees),
   /* 처리방법·장기 미처리 기준일은 나중에 생긴 옵션이라, 저장된 적이 없으면 기본값을 쓴다. */
   resolutions:v.resolutions!==undefined?listOf(v.resolutions):DEFAULT_OPTIONS.resolutions.slice(),agedDays:Number(v.agedDays)||DEFAULT_OPTIONS.agedDays}:DEFAULT_OPTIONS;}
 function normalize(raw){const it={...raw};it.products=listOf(it.products);return it;}
@@ -10963,30 +10963,18 @@ function purgePatch(id,item){
 async function purgeItem(id){
   const t=trash[id];if(!t)return;
   if(!(await uiConfirm(`${t.item.code}을(를) 영구 삭제할까요?\n사진과 이력도 함께 지워지며 되돌릴 수 없습니다.`,{ok:"영구 삭제",danger:true}))||!trash[id])return;
-  try{await FBX.api.update(vref(),purgePatch(id,t.item));toast(`${t.item.code}을(를) 영구 삭제했습니다.`);releaseNumbers([{id,no:t.item.no}]);}
+  try{await FBX.api.update(vref(),purgePatch(id,t.item));toast(`${t.item.code}을(를) 영구 삭제했습니다.`);}
   catch(e){toast(failMsg("삭제하지 못했습니다.",e));}
 }
-/* 완전 삭제한 VOC가 마지막 번호였다면 채번을 되돌려 다음 VOC가 그 번호를 다시 쓰게 한다.
-   그 사이 다른 사람이 새 번호를 받았으면(카운터가 알던 최대 번호보다 크면) 건드리지 않는다. */
-function releaseNumbers(gone){
-  const ids=new Set(gone.map(g=>g.id));let keep=0;
-  const see=(id,it)=>{const n=Number(it&&it.no)||0;if(!ids.has(id)&&n>keep)keep=n;};
-  items.forEach((it,id)=>see(id,it));
-  for(const[id,t]of Object.entries(trash))see(id,t.item);
-  if(draft&&draft.no&&draft.no>keep)keep=draft.no;
-  const top=Math.max(keep,...gone.map(g=>Number(g.no)||0));
-  if(keep>=top)return;
-  FBX.api.runTransaction(vref("counter"),c=>Number(c)===top?keep:c).catch(e=>console.error(e));
-}
+/* 영구 삭제한 번호는 다시 쓰지 않는다: 옛 엑셀을 다시 올리면 같은 번호의 새 VOC를 덮어쓰기 때문 */
 /* 보관 기간이 지난 휴지통과 삭제된 사진을 정리한다. */
 function purgeExpired(){
   if(S.purged||!S.loaded||!S.trashLoaded||!fb())return;
   S.purged=true;
   const cut=Date.now()-KEEP_DAYS*DAY,up={};
-  const gone=[];
-  for(const[id,t]of Object.entries(trash))if((t.deletedAt||0)<cut){Object.assign(up,purgePatch(id,t.item||{}));gone.push({id,no:t.item&&t.item.no});}
+  for(const[id,t]of Object.entries(trash))if((t.deletedAt||0)<cut)Object.assign(up,purgePatch(id,t.item||{}));
   items.forEach((it,id)=>{for(const[pid,p]of Object.entries(it.trashedPhotos||{}))if((p.deletedAt||0)<cut){up["images/"+pid]=null;up["thumbs/"+pid]=null;up["items/"+id+"/trashedPhotos/"+pid]=null;}});
-  if(Object.keys(up).length)FBX.api.update(vref(),up).then(()=>{if(gone.length)releaseNumbers(gone);}).catch(e=>console.error(e));
+  if(Object.keys(up).length)FBX.api.update(vref(),up).catch(e=>console.error(e));
 }
 async function deleteItem(id){
   let it=getOpen(); if(!it)return;
@@ -11692,6 +11680,7 @@ function cappedNote(){return S.capped?`<div class="v-capped">최근 등록한 ${
 
 /* ---------- 옵션 관리 ---------- */
 function viewSettings(){
+  optBase=JSON.parse(JSON.stringify(options));
   const cats=options.cats.map(c=>c.name+": "+c.subs.join(", ")).join("\n");
   return `<div class="v-page narrow v-settings"><div class="v-title-row v-sticky-head"><h1 class="v-title">옵션 관리</h1><span class="v-spacer"></span><button class="v-btn primary" data-act="save-options">저장</button></div>
   <p class="v-sub">드롭다운에 나오는 값을 고칩니다. 이미 등록된 VOC의 값은 그대로 유지됩니다.</p>
@@ -11718,7 +11707,11 @@ async function saveOptions(){
   const faults=lines("vOptFaults"),channels=lines("vOptChannels"),products=lines("vOptProducts");
   if(!cats.length||!channels.length||!products.length){toast("클레임 유형, 판매채널, 상품목록은 비워둘 수 없습니다.");return;}
   /* 장기 미처리 기준은 화면에서 뺐다(처리완료 건만 등록). 저장된 값은 그대로 둔다. */
-  try{await FBX.api.set(vref("options"),{cats,faults,channels,products,assignees:lines("vOptAssignees"),resolutions:lines("vOptResolutions"),agedDays:agedDays()});toast("옵션을 저장했습니다.");}
+  /* 목록 전체를 덮어쓰지 않고 바뀐 목록만 쓴다: 그 사이 다른 사람이 고친 다른 목록이 지워지지 않게 */
+  const nv={cats,faults,channels,products,assignees:lines("vOptAssignees"),resolutions:lines("vOptResolutions")},up={};
+  for(const k in nv)if(!optSaved||!optBase||JSON.stringify(nv[k])!==JSON.stringify(optBase[k]))up[k]=nv[k];
+  if(!Object.keys(up).length){toast("바뀐 내용이 없습니다.");return;}
+  try{await FBX.api.update(vref("options"),up);optBase=JSON.parse(JSON.stringify({...optBase,...up}));toast("옵션을 저장했습니다.");}
   catch(e){console.error(e);toast("저장하지 못했습니다. 권한을 확인해 주세요.");}
 }
 
@@ -13800,6 +13793,9 @@ const copy=t=>navigator.clipboard.writeText(t).then(()=>toast("복사했습니�
 
 /* ---------- CRM 1건 상세: 발송 대상 목록 + 전화주문 Raw '매칭하기' → 전환 통계 ---------- */
 let detId=null,detConv=null,detFile=null;
+/* Firebase 키에 못 쓰는 글자(. # $ / [ ])를 _로 바꾼다. 상품명이 키라서 '[1+1]'·'1.5g'이면 저장이 통째로 실패했다 */
+const fbKeys=o=>{const r={};for(const[k,v]of Object.entries(o)){const c=String(k).replace(/[.#$/\[\]]/g,"_");r[c]=(r[c]||0)+v;}return r;};
+console.assert(JSON.stringify(fbKeys({"[1+1] A.5g":1,"[1+1] A_5g":2,B:3}))==='{"_1+1_ A_5g":3,"B":3}',"fbKeys 자가 점검 실패");
 /* 1인별 전화주문 금액(이번 전환 통계의 주문만). 매칭 중이면 그 결과, 아니면 저장된 값. */
 const convAmt=l=>new Map(Object.entries((detConv?detConv.amt:l.conv&&l.conv.amt)||{}).map(([k,v])=>[k,Number(v)||0]));
 function openDetail(id){
@@ -13840,7 +13836,7 @@ function match(){
 }
 async function saveConv(){
   const F=fb(),r=detConv;if(!F||!detId||!r)return;
-  try{await F.api.update(cref("lists/"+detId),{sentAt:r.since||null,convRaw:r.raw.trim()?r.raw.slice(0,200000):null,conv:{file:r.file||null,buyers:r.buyers,orders:r.orders,revenue:r.revenue,byProd:Object.keys(r.byProd).length?r.byProd:null,phones:r.buyerPhones.length?r.buyerPhones:null,amt:r.buyerPhones.length?r.amt:null,at:todayIso(),by:who()}});
+  try{await F.api.update(cref("lists/"+detId),{sentAt:r.since||null,convRaw:null,conv:{file:r.file||null,buyers:r.buyers,orders:r.orders,revenue:r.revenue,byProd:Object.keys(r.byProd).length?fbKeys(r.byProd):null,phones:r.buyerPhones.length?r.buyerPhones:null,amt:r.buyerPhones.length?r.amt:null,at:todayIso(),by:who()}});
     toast("전환 통계를 저장했습니다.");detConv=null;drawDetail();}
   catch(e){console.error(e);toast(failMsg("저장하지 못했습니다.",e));}
 }
@@ -14866,7 +14862,7 @@ root.addEventListener("click",e=>{
 });
 /* 홈에서는 FAQ 단축키가 숨은 FAQ 화면을 건드리지 않게 하고, '/'는 홈 검색창으로 보낸다. */
 window.addEventListener("keydown",e=>{
-  if(!root.classList.contains("on")||e.target.id==="hQ"||(e.target.closest&&e.target.closest(".side,.ui-dlg-wrap,#vocApp,#cmdK")))return;
+  if(!root.classList.contains("on")||e.target.id==="hQ"||(e.target.closest&&e.target.closest(".side,.ui-dlg-wrap,#vocApp,#cmdK,#xtPanel,.dp-click")))return;
   if(document.getElementById("vocApp")?.classList.contains("on"))return;
   const typing=/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement&&document.activeElement.tagName||"");
   if(!typing&&e.key==="/"&&!e.ctrlKey&&!e.metaKey){e.preventDefault();document.getElementById("hQ")?.focus();}
