@@ -3137,6 +3137,9 @@ body{background:linear-gradient(180deg,#f2f2f5 0%,#e6e6ea 100%) fixed}
 .side{background:linear-gradient(180deg,rgba(255,255,255,.55) 0%,rgba(255,255,255,0) 22%),linear-gradient(180deg,#e9e9ed 0%,#dcdce1 55%,#d2d2d8 100%)!important;-webkit-backdrop-filter:saturate(180%) blur(24px);backdrop-filter:saturate(180%) blur(24px);border-right:1px solid rgba(0,0,0,.12)!important;box-shadow:inset -1px 0 0 rgba(255,255,255,.75)}
 :root[data-theme="dark"] body{background:linear-gradient(180deg,#202022 0%,#18181a 100%) fixed}
 :root[data-theme="dark"] .side{background:linear-gradient(180deg,rgba(255,255,255,.07) 0%,rgba(255,255,255,0) 22%),linear-gradient(180deg,#3a3a3e 0%,#2e2e32 55%,#262629 100%)!important;border-right:1px solid rgba(0,0,0,.55)!important;box-shadow:inset -1px 0 0 rgba(255,255,255,.07)}
+
+/* 화면별 단색 바닥을 걷어 금속 바탕이 보이게 */
+#vocApp,#retApp,#crmApp,#homeApp,#dOps,:is(#vocApp,#retApp,#crmApp,#homeApp) .v-main,.content>.bigm .bigm-panel{background:transparent!important}
 </style>
 <script>/* 화면을 열 때 나중에 붙는 스타일(반품·CRM·홈·표 도구)보다 이 스타일이 늘 뒤에 오게 한다 */
 new MutationObserver(()=>{const s=document.getElementById("appleSkin");if(s&&s!==document.head.lastElementChild)document.head.appendChild(s);}).observe(document.head,{childList:true});
