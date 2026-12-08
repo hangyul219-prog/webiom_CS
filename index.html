@@ -11782,7 +11782,9 @@ document.getElementById("vocTemplateBtn").addEventListener("click",async e=>{
 #retApp td.r-prod div{overflow:hidden;text-overflow:ellipsis}
 #retApp .v-table td.r-qty{text-align:center!important;font-weight:600;font-variant-numeric:tabular-nums}
 /* 제목 행은 가운데(공통 표의 left !important를 덮는다). 내용은 위 맞춤이라 체크박스·처리결과 칸을 첫 줄 글자 높이에 맞춘다(행 높이는 그대로). */
-#retApp .v-table thead th{text-align:center!important}
+/* 제목은 내용과 같은 쪽: 글자 열은 왼쪽, 짧은 값(반품일·수량)과 체크박스는 가운데 */
+#retApp .v-table thead th{text-align:left!important}
+#retApp .v-table thead th:is(.v-pick,.r-qty,.r-dt),#retApp .v-table tbody td.r-dt{text-align:center!important}
 #retApp .v-table tbody td.v-pick input{position:relative;top:6px}
 #retApp td.r-act .r-res{margin:-3px 0}
 #retApp .v-table td.r-memo{cursor:text}
@@ -12621,7 +12623,7 @@ function body(full){
     const voc=g.voc.length?`<button type="button" class="v-pill t-purple r-voc" data-act="voc" data-v="${esc(g.voc[0].id)}" title="같은 주문번호 VOC ${esc(g.voc.map(x=>x.code).join(", "))} 열기">VOC${g.voc.length>1?" "+g.voc.length:""}</button>`:"";
     return [g.key,`<tr class="r-row${S.sel.has(g.key)?" sel":""}${S.copy&&S.copy.key===g.key?" r-src":""}${PM.has(g.key)?`" style="--pc:${peerColor(PM.get(g.key).keys().next().value)}`:""}" data-row="${k}" data-seen="${esc(sig(g))}">
     <td class="sticky c1 v-pick"><input type="checkbox" data-sel="${k}" aria-label="${esc(fmtDate(g.date)+" "+g.no+"번")} 선택"${S.sel.has(g.key)?" checked":""}></td>
-    <td class="r-fit"><span title="${fmtDate(g.date)}${g.done?"":` · 반품일부터 ${g.age}일 지남`}"${!g.done&&g.age>AGED?' class="r-late"':""}>${fmtDate(g.date).slice(2)}${!g.done&&g.age>AGED?`<span class="sr-only">, ${g.age}일 지남</span>`:""}</span></td>
+    <td class="r-fit r-dt"><span title="${fmtDate(g.date)}${g.done?"":` · 반품일부터 ${g.age}일 지남`}"${!g.done&&g.age>AGED?' class="r-late"':""}>${fmtDate(g.date).slice(2)}${!g.done&&g.age>AGED?`<span class="sr-only">, ${g.age}일 지남</span>`:""}</span></td>
     <td class="r-sel r-box" data-act="box-edit" tabindex="0" data-v="${k}" title="${esc(g.seller)} · 눌러서 판매처·주문번호·송장 수정">${g.seller?(([m,...s])=>`<b>${esc(m)}</b>${s.length?`<small>${esc(s.join(" "))}</small>`:""}`)(g.seller.split("_")):""}</td>
     <td class="r-fit r-cust r-ed" data-act="ed-cust" tabindex="0" data-v="${k}" title="${esc(many(g,"customer").join(", "))} · 눌러서 수정">${esc(many(g,"customer").join(", "))}${histChip(g)}${voc?`<div class="r-tags">${voc}</div>`:""}</td>
     <td class="r-fit r-prod">${g.lines.map(l=>`<div class="r-ed" role="button" data-act="ed-prod" tabindex="0" data-v="${k}" data-id="${esc(l.id)}" title="${esc(l.product)} · 눌러서 수정">${esc(l.product)}</div>`).join("")}</td>
@@ -12659,7 +12661,7 @@ function body(full){
   const keepX=wrap0?wrap0.scrollLeft:0,keepY=wrap0?wrap0.scrollTop:0;
   b._h=null;b._head=head;
   b.innerHTML=`<div id="rBar"></div><div class="v-table-wrap"><table class="v-table r-fixed" style="min-width:${cw.min}px"><colgroup>${cw.cols.map(x=>`<col${x?` style="width:${x}px"`:""}>`).join("")}</colgroup><thead><tr><th class="sticky c1 v-pick"><input type="checkbox" data-sel-all aria-label="조건에 맞는 ${cond.length}건 모두 선택" title="조건에 맞는 ${cond.length}건 모두 선택"${allOn?" checked":""}></th>
-    <th>반품일</th><th>판매처</th><th>고객명</th><th>상품명</th><th class="r-qty">수량</th><th>반품메모</th><th>주문번호</th><th title="위: 반품운송장, 아래: 원송장">반품·원송장</th><th class="r-act">처리결과</th></tr></thead><tbody>${rows.map(r=>r[1]).join("")}</tbody></table></div><div id="rFoot"></div>`;
+    <th class="r-dt">반품일</th><th>판매처</th><th>고객명</th><th>상품명</th><th class="r-qty">수량</th><th>반품메모</th><th>주문번호</th><th title="위: 반품운송장, 아래: 원송장">반품·원송장</th><th class="r-act">처리결과</th></tr></thead><tbody>${rows.map(r=>r[1]).join("")}</tbody></table></div><div id="rFoot"></div>`;
   setBar(bar);setH(document.getElementById("rFoot"),foot);
   const wrap=b.querySelector(".v-table-wrap");if(keepX||keepY){wrap.scrollLeft=keepX;wrap.scrollTop=keepY;}
   let i=0;for(const tr of wrap.querySelector("tbody").children)if(tr.classList.contains("r-row")){tr._h=rows[i++][1];const n=tr.nextElementSibling;tr._more=n&&n.classList.contains("r-more")?n:null;}
