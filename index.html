@@ -11786,6 +11786,9 @@ document.getElementById("vocTemplateBtn").addEventListener("click",async e=>{
 #retApp .v-table thead th{text-align:left!important}
 #retApp .v-table thead th:is(.v-pick,.r-qty,.r-dt),#retApp .v-table tbody td.r-dt{text-align:center!important}
 #retApp .v-table tbody td.v-pick input{position:relative;top:6px}
+/* 여러 줄인 상자에서 상품명·수량(줄끼리 짝)만 위에 두고 나머지 칸은 세로 가운데 */
+#retApp .v-table tbody td:not(.r-prod):not(.r-qty),#retApp .v-table tbody td:is(.r-prod,.r-qty):not(:has(>div+div)){vertical-align:middle!important}
+#retApp .v-table tbody td.v-pick input{top:0}
 #retApp td.r-act .r-res{margin:-3px 0}
 #retApp .v-table td.r-memo{cursor:text}
 #retApp .v-table .r-ed{cursor:text}#retApp .v-table td.r-box{cursor:pointer}#retApp .v-table td.r-box:hover{background:var(--v-hover)}
