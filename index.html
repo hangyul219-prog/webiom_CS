@@ -11762,6 +11762,9 @@ document.getElementById("vocTemplateBtn").addEventListener("click",async e=>{
 #retApp .r-strip{display:flex;flex-wrap:wrap;align-items:center;gap:6px 18px;margin:0 0 14px;font-size:13px;color:var(--v-mut)}
 #retApp .r-strip b{color:var(--v-ink);font-weight:700;font-variant-numeric:tabular-nums}
 #retApp .r-strip .r-hot,#retApp .r-strip .r-hot b{color:var(--v-err)}
+#retApp .r-strip button.r-hot{margin:-3px -8px;padding:3px 8px;border:0;border-radius:6px;background:transparent;font:inherit;cursor:pointer}
+#retApp .r-strip button.r-hot:hover{background:color-mix(in srgb,var(--v-err) 10%,transparent)}
+#retApp .r-strip button.r-hot.on{background:color-mix(in srgb,var(--v-err) 14%,transparent);font-weight:600}
 #retApp td.r-sel{max-width:110px}
 #retApp td.r-sel b{display:block;font-weight:500;overflow:hidden;text-overflow:ellipsis}
 #retApp td.r-sel small{display:block;font-size:12px;color:var(--v-mut);overflow:hidden;text-overflow:ellipsis}
@@ -11946,7 +11949,7 @@ const fmtTs=t=>{if(!t)return "";const d=new Date(t);return `${d.getFullYear()}.$
 const ageOf=date=>Math.floor((new Date(todayIso()+"T00:00:00")-new Date(date+"T00:00:00"))/DAY);
 
 /* pin: 지금 화면에 있는 반품(순서대로). copy: 처리결과 복사 중인 원본 {key,text} */
-const S={tab:"todo",q:"",qf:"",seller:"",courier:"",result:"",from:"",to:"",limit:200,sel:new Set(),open:new Set(),started:false,loaded:false,err:"",pin:null,copy:null};
+const S={tab:"todo",aged:false,q:"",qf:"",seller:"",courier:"",result:"",from:"",to:"",limit:200,sel:new Set(),open:new Set(),started:false,loaded:false,err:"",pin:null,copy:null};
 /* vocIdx: 주문번호 → 같은 주문번호의 VOC 목록 */
 let RAW=new Map(),items=new Map(),G=new Map(),shown=[],root,main,plan=null,vocIdx=new Map(),picks=[];
 
@@ -12506,12 +12509,12 @@ function shell(){
   <div id="rBody"></div></div>`;
 }
 function drawKpis(all){
-  const el0=document.getElementById("rKpis");if(el0._all===all)return;el0._all=all;   /* 묶음이 그대로면 다시 세지 않는다 */
+  const el0=document.getElementById("rKpis");if(el0._all===all&&el0._ag===S.aged)return;el0._all=all;el0._ag=S.aged;   /* 묶음이 그대로면 다시 세지 않는다 */
   const el=el0,ym=todayIso().slice(0,7),todo=all.filter(g=>!g.done),month=all.filter(g=>g.date.slice(0,7)===ym);
   /* 숫자 요약은 한 줄로만(자세한 건 홈 화면에). 표가 더 많이 보이게 한다. */
   const oldest=todo.reduce((d,g)=>!d||g.date<d?g.date:d,""),qty=l=>Number(l.qty)||0,aged=todo.filter(g=>g.age>AGED).length;
   const html=`<div class="r-strip">
-    <span>미처리 <b>${todo.length.toLocaleString()}</b>건</span>${aged?`<span class="r-hot">${AGED}일 넘음 <b>${aged.toLocaleString()}</b>건</span>`:""}${oldest?`<span>가장 오래된 반품일 <b>${fmtDate(oldest)}</b></span>`:""}
+    <span>미처리 <b>${todo.length.toLocaleString()}</b>건</span>${aged||S.aged?`<button type="button" class="r-hot${S.aged?" on":""}" data-act="aged" aria-pressed="${S.aged}" title="${S.aged?"모든 미처리 반품 보기":`반품일부터 ${AGED}일 넘은 미처리 반품만 보기`}">${AGED}일 넘음 <b>${aged.toLocaleString()}</b>건</button>`:""}${oldest?`<span>가장 오래된 반품일 <b>${fmtDate(oldest)}</b></span>`:""}
     <span>이번 달 반품 <b>${month.length.toLocaleString()}</b>건 · 수량 <b>${month.flatMap(g=>g.lines).reduce((s,l)=>s+qty(l),0).toLocaleString()}</b>개</span></div>`;
   if(el._h!==html){el._h=html;el.innerHTML=html;}
 }
@@ -12594,7 +12597,7 @@ function body(full){
     baseMemo={all,k:bk,base};
   }
   gResort=false;
-  cond=S.tab==="all"?base:S.tab==="out"?base.filter(g=>g.out):S.tab==="voc"?base.filter(g=>g.voc.length):base.filter(g=>(S.tab==="done")===g.done);
+  cond=S.aged?base.filter(g=>!g.done&&g.age>AGED):S.tab==="all"?base:S.tab==="out"?base.filter(g=>g.out):S.tab==="voc"?base.filter(g=>g.voc.length):base.filter(g=>(S.tab==="done")===g.done);
   /* 화면에 있던 반품은 나나 다른 사람이 처리해 조건에서 벗어나도, 탭·필터·검색을 바꾸기 전까지 그 자리에 그대로 둔다(엑셀 필터처럼).
      그래야 누가 위쪽 건을 처리해도 줄이 밀려 엉뚱한 건을 누르지 않는다. 새로 조건에 들어온 반품은 제자리(정렬 순서)에 끼운다. */
   let list=cond;
@@ -12783,9 +12786,10 @@ function build(){
       case "log-close":closeLog();break;
       case "log-go":{const x=G.get(v);closeLog();if(!x)break;if(window.TK)TK.clearFilters("returns");Object.assign(S,{tab:"all",q:x.lines[0].retTrack||x.lines[0].customer||"",qf:"",seller:"",courier:"",result:"",from:"",to:"",limit:200});shell();refresh();}break;
       case "paste-save":savePlan();break;
-      case "tab":S.tab=v;S.limit=200;S.sel.clear();refresh();break;
+      case "tab":S.tab=v;S.aged=false;S.limit=200;S.sel.clear();refresh();break;
+      case "aged":S.aged=!S.aged;if(S.aged)S.tab="todo";S.limit=200;S.sel.clear();refresh();break;
       case "more":S.limit+=200;body();break;
-      case "reset":if(window.TK)TK.clearFilters("returns");Object.assign(S,{q:"",qf:"",seller:"",courier:"",result:"",from:"",to:"",limit:200});shell();refresh();break;
+      case "reset":if(window.TK)TK.clearFilters("returns");Object.assign(S,{aged:false,q:"",qf:"",seller:"",courier:"",result:"",from:"",to:"",limit:200});shell();refresh();break;
       case "copy":if(e.detail===2&&el.dataset.url){window.open(el.dataset.url,"_blank","noopener");break;}if(e.detail>1)break;navigator.clipboard.writeText(v).then(()=>toast("복사했습니다: "+v),()=>toast("복사하지 못했습니다."));break;
       case "done":if(g)setResult(g.lines.map(l=>l.id),DONE_TEXT,v,seen);break;
       case "edit":if(g)promptResult(g,seen);break;
