@@ -5699,7 +5699,8 @@ function renderCatList(){
   if(!q && catState.cat === "ALL"){
     catList.innerHTML = `<div class="covr">` + cats.map(c => {
       const items = PROD.filter(p => p.cat === c);
-      const pics = items.map(cardThumbSrc).filter(Boolean).slice(0,4);
+      const live = items.filter(p => !(p.status||[]).length); /* 단산·단산예정 상품 사진은 빼고 */
+      const pics = (live.length ? live : items).map(cardThumbSrc).filter(Boolean).slice(0,4);
       if(c === "트라이포텐" && pics.length > 2) pics.push(pics.splice(1,1)[0]); /* 스틱형 사진은 맨 오른쪽 */
       return `<button class="covr-card rip" type="button" data-covr="${esc(c)}"><span class="covr-txt"><b>${esc(c)}</b></span><span class="covr-pics">${pics.map(src => `<img loading="lazy" decoding="async" alt="" src="${src}">`).join("")}</span><span class="covr-go" aria-hidden="true"><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg></span></button>`;
     }).join("") + `</div>`;
@@ -6528,7 +6529,8 @@ function renderPoList(){
   if(!q && poState.cat === "ALL" && !poState.editing){
     loadProducts();
     poList.innerHTML = `<div class="covr">` + cats.map(c => {
-      const pics = [...new Set(PHONE.filter(p => p.cat === c).map(p => { const pr = findProductByMatch(p.match); return pr ? cardThumbSrc(pr) : ""; }).filter(Boolean))].slice(0,4);
+      const prs = PHONE.filter(p => p.cat === c).map(p => findProductByMatch(p.match)).filter(Boolean), live = prs.filter(pr => !(pr.status||[]).length); /* 단산·단산예정 상품 사진은 빼고 */
+      const pics = [...new Set((live.length ? live : prs).map(cardThumbSrc).filter(Boolean))].slice(0,4);
       if(c === "트라이포텐" && pics.length > 2) pics.push(pics.splice(1,1)[0]);
       return `<button class="covr-card rip" type="button" data-covr="${esc(c)}"><span class="covr-txt"><b>${esc(c)}</b></span><span class="covr-pics">${pics.map(src => `<img loading="lazy" decoding="async" alt="" src="${src}">`).join("")}</span><span class="covr-go" aria-hidden="true"><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg></span></button>`;
     }).join("") + `</div>`;
