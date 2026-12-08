@@ -4011,7 +4011,7 @@ document.addEventListener("click",e=>{if(!B.classList.contains("side-peek")||e.t
   <div class="bigm-scrim" id="catScrim"></div>
   <div class="bigm-panel" role="dialog" aria-modal="true" aria-labelledby="catModalTitle">
     <div class="bigm-head">
-      <b id="catModalTitle">제품정보</b><span class="sub">제품 이미지·표시사항 모음</span>
+      <b id="catModalTitle">제품정보</b>
       <button class="bigm-close rip" id="catClose" type="button" aria-label="닫기"><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
     </div>
     <div class="bigm-tools">
@@ -4032,7 +4032,7 @@ document.addEventListener("click",e=>{if(!B.classList.contains("side-peek")||e.t
   <div class="bigm-scrim" id="poScrim"></div>
   <div class="bigm-panel" role="dialog" aria-modal="true" aria-labelledby="poModalTitle">
     <div class="bigm-head">
-      <b id="poModalTitle">전화주문 가격표</b><span class="sub">수량별 가격 · 증정 · 추가구성</span>
+      <b id="poModalTitle">전화주문 가격표</b>
       <button class="bigm-close rip" id="poClose" type="button" aria-label="닫기"><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
     </div>
     <div class="bigm-tools">
@@ -4702,7 +4702,7 @@ function render(typing){
   lastHl = "";
   const items = FAQ_DATA.filter(item => activeCat === "ALL" || item.category === activeCat);
   metaEl.innerHTML = activeCat === "ALL"
-    ? `<span class="meta-title">FAQ</span><span class="meta-sub"><b>${items.length}</b>건 · ${getCategories().length}개 카테고리</span>`
+    ? `<span class="meta-title">FAQ</span>`
     : `<span class="meta-title">${esc(activeCat)}</span><span class="meta-sub"><b>${items.length}</b>건</span>`;
   emptyEl.style.display = items.length ? "none" : "block";
   if(!items.length) renderEmpty("");
