@@ -3212,6 +3212,32 @@ html:root #list .faq-more:hover{text-decoration:underline}
 :root[data-theme="dark"] #list .faq-a{box-shadow:0 0 0 .5px rgba(255,255,255,.1),0 12px 32px rgba(0,0,0,.5)}
 @media (prefers-reduced-motion:reduce){html:root #list .faq .q .arrow{transition:none}html:root #list .faq.acc-open .faq-a,html:root #list .faq-ans.copied{animation:none}}
 
+/* ===== FAQ 상세 = 애플식 시트. 복사는 목록에서 하므로 복사 버튼·단축키 안내를 빼고, 둥근 아이콘 버튼과 회색 내용 칸만 ===== */
+html:root #faqDetail .faq-detail-panel{width:min(720px,calc(100vw - 32px))!important;border:0!important;border-radius:22px!important;background:var(--surface)!important;box-shadow:0 0 0 .5px rgba(0,0,0,.08),0 24px 60px rgba(0,0,0,.18)!important;overflow:hidden}
+html:root #faqDetail .faq-detail-head{align-items:flex-start!important;gap:8px!important;padding:26px 24px 6px 28px!important;background:transparent!important;border:0!important;box-shadow:none!important}
+html:root #faqDetail .faq-detail-title{gap:6px!important}
+html:root #faqDetail .faq-detail-title .tag{padding:0!important;background:transparent!important;color:var(--muted)!important;font-size:13px!important;font-weight:600!important;letter-spacing:0}
+html:root #faqDetail .faq-detail-title b{font-size:24px!important;font-weight:700!important;line-height:1.3!important;letter-spacing:-.02em;color:var(--ink)!important}
+html:root #faqDetail :is(.pin-toggle,.kw-close){flex:none;display:grid!important;place-items:center;width:32px!important;height:32px!important;min-width:0!important;padding:0!important;margin:0!important;border:0!important;border-radius:50%!important;background:var(--line-2)!important;color:var(--ink-2,var(--muted))!important;box-shadow:none!important;font-size:0!important}
+html:root #faqDetail :is(.pin-toggle,.kw-close):hover{background:var(--line)!important}
+html:root #faqDetail :is(.pin-toggle,.kw-close) .ic-svg{width:16px!important;height:16px!important;margin:0!important}
+html:root #faqDetail .pin-toggle>span{display:none!important}
+html:root #faqDetail .pin-toggle[aria-pressed="true"]{color:#e8a200!important}
+html:root #faqDetail .pin-toggle[aria-pressed="true"] .ic-svg path{fill:currentColor}
+html:root #faqDetail .history-toggle[aria-expanded="true"]{background:var(--brand)!important;color:#fff!important}
+html:root #faqDetail .kw-close{margin-left:4px!important}
+html:root #faqDetail .faq-detail-body{padding:14px 28px 6px!important}
+html:root #faqDetail .faq-detail-body .answer{padding:18px 20px;border-radius:14px;background:var(--fill-2,var(--line-2));font-size:15px!important;line-height:1.75!important;color:var(--ink)}
+html:root #faqDetail .faq-detail-body .faq-meta{margin:12px 2px 0!important;font-size:12px}
+html:root #faqDetail .kw-foot{gap:8px!important;padding:16px 24px 22px 28px!important;background:transparent!important;border:0!important}
+html:root #faqDetail .kw-foot .msg,html:root #faqDetail #faqDetailCopyA,html:root #faqDetail #faqDetailCopyQA{display:none!important}
+html:root #faqDetail .act.del{order:-1;margin:0 auto 0 0!important;padding:0 4px!important;height:36px;border:0!important;background:transparent!important;color:#d63b3b!important;font-size:14px!important;font-weight:600!important;box-shadow:none!important}
+html:root #faqDetail .act.del:hover{text-decoration:underline;background:transparent!important;color:#c02626!important}
+html:root #faqDetail .act.edit{height:36px;padding:0 22px!important;border:0!important;border-radius:999px!important;background:var(--brand)!important;color:#fff!important;font-size:14px!important;font-weight:600!important;box-shadow:none!important}
+html:root #faqDetail .act.edit:hover{filter:brightness(1.08)}
+:root[data-theme="dark"] #faqDetail .faq-detail-panel{box-shadow:0 0 0 .5px rgba(255,255,255,.1),0 24px 60px rgba(0,0,0,.55)!important}
+:root[data-theme="dark"] #faqDetail .act.del{color:#ff6b6b!important}
+
 /* FAQ 사이드바 분류에는 숫자를 보이지 않음 */
 .side :is(.cat,.cat-group-btn) .n{display:none!important}
 
