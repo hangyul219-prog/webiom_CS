@@ -3930,20 +3930,6 @@ document.addEventListener("click",e=>{if(!B.classList.contains("side-peek")||e.t
 
 <div id="undoToast"><span id="undoMsg"></span><button id="undoBtn" type="button">되돌리기</button></div>
 
-<div class="kw" id="replaceModal" aria-hidden="true">
-  <div class="kw-scrim" id="replaceScrim"></div>
-  <div class="kw-panel replace-panel">
-    <div class="kw-head"><span class="kw-tag">OO 치환</span><b>제품명을 넣어 복사</b><button class="kw-close rip" id="replaceClose" type="button" aria-label="닫기"><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>
-    <div class="form-body">
-      <p class="replace-desc">답변에 있는 <b>&ldquo;OO&rdquo; 개수만큼 입력칸이 자동으로 생깁니다.</b> 위에서부터 OO가 등장하는 순서대로 각각 적용되며, 비워둔 칸은 OO 그대로 남습니다. 제품명이 아닌 OO는 미리보기에서 직접 고쳐도 됩니다.</p>
-      <div class="replace-input-list" id="replaceInputs"></div>
-      <div class="replace-apply-row"><button class="chip rip primary" id="replaceApply" type="button">입력값 적용</button></div>
-      <label class="f-label">미리보기 · 이 내용이 그대로 복사됩니다<textarea id="replaceArea" rows="9"></textarea></label>
-    </div>
-    <div class="kw-foot"><span class="msg">Enter 키로도 적용할 수 있어요.</span><button class="chip rip" id="replaceCancel" type="button">취소</button><button class="chip rip primary" id="replaceCopy" type="button">복사하기</button></div>
-  </div>
-</div>
-
 <div class="kw" id="dupModal" aria-hidden="true">
   <div class="kw-scrim" id="dupScrim"></div>
   <div class="kw-panel">
@@ -4284,22 +4270,8 @@ function formatAnswer(text,q){
   }
   return html;
 }
-function match(item,q){
-  const pq = parseQuery(q);
-  if(!pq.terms.length) return true;
-  return scoreFaq(item, pq, 0).hits.every(h => h === "hit");
-}
 function copyAnswer(item){
   return item.answer.split("\n").filter(line=>!/^\|[\s:|\-]+\|$/.test(line)).map(line=>line.startsWith("|") ? line.slice(1,-1).split("|").map(c=>c.trim()).join("\t") : line).join("\n");
-}
-
-function filtered(){
-  const q = searchEl.value.trim();
-  return FAQ_DATA.filter(item => {
-    if(!q && activeCat !== "ALL" && item.category !== activeCat) return false;
-    if(!q) return true;
-    return match(item,q);
-  });
 }
 
 function renderCats(){
@@ -5244,7 +5216,6 @@ document.addEventListener("keydown", e => {
   }
   if(e.key === "Escape"){
     /* 가장 위에 떠 있는 창 하나만 닫는다. */
-    if(replaceModal.classList.contains("on")){ closeReplaceModal(); return; }
     if(dupModal.classList.contains("on")){ closeDup(false); return; }
     if(typeof closeTrash==="function" && document.getElementById("trashModal").classList.contains("on")){ closeTrash(); return; }
     if(typeof closeStats==="function" && document.getElementById("statsModal").classList.contains("on")){ closeStats(); return; }
@@ -5430,7 +5401,7 @@ function resetUI(){
 const EXPORT_DATA_TAGS = {faqData:"[]", productData:"[]", phoneData:"[]", imageData:"{}", sheetLinkData:"[]", externalContactData:"[]"};
 const EXPORT_EMPTY_IDS = ["list","cats","catList","catCatsBar","poList","poCatsBar","sheetLinkList","contactList","faqDetailBody","faqHistoryList","faqDetailTitle","faqDetailTag",
   "pmInfo","pmInfoEdit","pmThumbs","meGrid","pmVtabs","pmCap","pmTitle","pmCat","pmTags","pmOldbar","pmWarn","wizHits","keys","kwList","kwTitle","kwCount","dupList",
-  "replaceInputs","meta","emptyActions","contactHubCount","sheetHubCount","zoomCap","cloudStatus","undoMsg","netBanner","fCategory","efCatSel",
+  "meta","emptyActions","contactHubCount","sheetHubCount","zoomCap","cloudStatus","undoMsg","netBanner","fCategory","efCatSel",
   "trashList","trashCount","statsZero","statsCopy","wizTop","poCartLines","poCartSum","pmHistoryList"];
 function cleanExportClone(root){
   const q = sel => root.querySelectorAll(sel);
@@ -5530,62 +5501,12 @@ function stampNow(){const n=new Date();const p=x=>String(x).padStart(2,"0");retu
 const CHO=["ㄱ","ㄲ","ㄴ","ㄷ","ㄸ","ㄹ","ㅁ","ㅂ","ㅃ","ㅅ","ㅆ","ㅇ","ㅈ","ㅉ","ㅊ","ㅋ","ㅌ","ㅍ","ㅎ"];
 function toCho(str){let o="";for(const ch of String(str)){const c=ch.charCodeAt(0);if(c>=0xAC00&&c<=0xD7A3)o+=CHO[Math.floor((c-0xAC00)/588)];else o+=ch;}return o;}
 function isAllCho(s){return s.length>0 && /^[ㄱ-ㅎ]+$/.test(s);}
-const SYNONYMS=[["반품","환불"],["소비기한","유통기한"],["택배비","배송비","반품비","반품배송비"],["섭취","복용","먹는","먹어도","먹어"],["어린이","아이","자녀","소아","키즈","영유아"],["임산부","임신","수유부","수유"],["보관","냉장","냉동"],["효능","효과"],["함량","용량"],["가격","비싼","가격차이"],["송장","운송장"]];
-const SYN_MAP=(function(){const m=new Map();SYNONYMS.forEach(g=>{const ng=g.map(normalize);ng.forEach(w=>m.set(w,ng));});return m;})();
-function matchText(text,q){
-  const nq=normalize(q);
-  if(!nq) return true;
-  if(text.includes(nq)) return true;
-  if(isAllCho(nq) && toCho(text).includes(nq)) return true;
-  return searchTerms(q).every(term=>{
-    const nt=normalize(term);
-    if(text.includes(nt)) return true;
-    const grp=SYN_MAP.get(nt);
-    if(grp && grp.some(w=>text.includes(w))) return true;
-    return false;
-  });
-}
 
 /* --- OO 치환 복사 --- */
-let replacePending=null;
 function doCopyAnswer(item,btn,withQ){
   const ans=copyAnswer(item);
   const text=withQ?((item.category==="매뉴얼"?"":"Q. ")+item.question+"\n\n"+ans):ans;
   copyText(text,btn).then(ok=>{if(ok&&typeof noteFaqCopy==="function")noteFaqCopy(item);});
-}
-function renderReplaceInputs(answer){
-  const count=(String(answer||"").match(/OO/g)||[]).length;
-  replaceInputs.replaceChildren();
-  for(let i=0;i<count;i++){
-    const row=document.createElement("div"); row.className="replace-one-row";
-    const label=document.createElement("span"); label.className="replace-one-label"; label.textContent=`OO ${i+1}`;
-    const input=document.createElement("input"); input.type="text"; input.className="replace-one"; input.dataset.replaceIndex=String(i);
-    input.placeholder=i===0?"예: 두뇌엔 닥터PS 맥스":`${i+1}번째 OO에 넣을 문구`;
-    input.setAttribute("aria-label",`${i+1}번째 OO 치환 문구`);
-    row.append(label,input); replaceInputs.append(row);
-  }
-}
-function openReplaceModal(item,btn,withQ){
-  replacePending={item,btn,withQ};
-  renderReplaceInputs(item.answer);
-  replaceArea.value=item.answer;
-  replaceModal.classList.add("on");replaceModal.setAttribute("aria-hidden","false");
-  setTimeout(()=>replaceInputs.querySelector(".replace-one")?.focus(),80);
-}
-function applyReplaceName(){
-  if(!replacePending) return;
-  const values=[...replaceInputs.querySelectorAll(".replace-one")].map(input=>input.value);
-  let n=0;
-  replaceArea.value=replacePending.item.answer.replace(/OO/g,()=>{const value=values[n++]??"";return value!==""?value:"OO";});
-}
-function closeReplaceModal(){replaceModal.classList.remove("on");replaceModal.setAttribute("aria-hidden","true");replacePending=null;replaceInputs.replaceChildren();}
-function doReplaceCopy(){
-  if(!replacePending) return;
-  const {item,btn,withQ}=replacePending;
-  const body=stripTables(replaceArea.value);
-  const text=withQ?((item.category==="매뉴얼"?"":"Q. ")+item.question+"\n\n"+body):body;
-  copyText(text,btn).then(ok=>{if(ok&&typeof noteFaqCopy==="function")noteFaqCopy(item);});
-  closeReplaceModal();
 }
 
 /* --- 삭제 되돌리기 --- */
@@ -5797,14 +5718,6 @@ const csvBtn=document.getElementById("csvBtn");
 const undoToast=document.getElementById("undoToast");
 const undoMsg=document.getElementById("undoMsg");
 const undoBtn=document.getElementById("undoBtn");
-const replaceModal=document.getElementById("replaceModal");
-const replaceScrim=document.getElementById("replaceScrim");
-const replaceClose=document.getElementById("replaceClose");
-const replaceCancel=document.getElementById("replaceCancel");
-const replaceInputs=document.getElementById("replaceInputs");
-const replaceApply=document.getElementById("replaceApply");
-const replaceArea=document.getElementById("replaceArea");
-const replaceCopy=document.getElementById("replaceCopy");
 const dupModal=document.getElementById("dupModal");
 const dupScrim=document.getElementById("dupScrim");
 const dupCloseBtn=document.getElementById("dupClose");
@@ -5817,12 +5730,6 @@ function initEnhancements(){
   updateDirtyUI();
   undoBtn.addEventListener("click",()=>{if(undoFn){const f=undoFn;hideUndoToast();f();showToast("되돌렸습니다.");}});
   csvBtn.addEventListener("click",exportCsvCurrent);
-  replaceClose.addEventListener("click",closeReplaceModal);
-  replaceScrim.addEventListener("click",closeReplaceModal);
-  replaceCancel.addEventListener("click",closeReplaceModal);
-  replaceApply.addEventListener("click",applyReplaceName);
-  replaceInputs.addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.closest(".replace-one")){e.preventDefault();applyReplaceName();}});
-  replaceCopy.addEventListener("click",doReplaceCopy);
   dupCancel.addEventListener("click",()=>closeDup(false));
   dupSave.addEventListener("click",()=>closeDup(true));
   dupCloseBtn.addEventListener("click",()=>closeDup(false));
@@ -5929,13 +5836,13 @@ function cardHtml(p){
   const extra = p.versions.map((v,i) => ({v,i})).filter(o => o.v.kind !== "cur");
   const chips = extra.map(o => {
     const t = vparts(o.v);
-    return `<button class="vchip ${o.v.kind}" type="button" data-id="${p.id}" data-v="${o.i}" title="${esc(o.v.label)} 표시사항 보기"><b>${esc(t.main)}</b>${t.sub ? `<small>${esc(t.sub)}</small>` : ""}</button>`;
+    return `<button class="vchip ${o.v.kind}" type="button" data-id="${esc(p.id)}" data-v="${o.i}" title="${esc(o.v.label)} 표시사항 보기"><b>${esc(t.main)}</b>${t.sub ? `<small>${esc(t.sub)}</small>` : ""}</button>`;
   }).join("");
   const cur=(p.versions||[]).find(v=>v.kind==="cur")||(p.versions||[])[0];
   const imageId=(cur&&cur.images&&cur.images[0]&&cur.images[0].id)||p.thumb||"";
   const src=IMGS[imageId]||"";
-  const thumb=src?`<img loading="lazy" decoding="async" alt="" src="${src}">`:`<span data-cloud-image="${esc(imageId)}" class="pthumb-empty"><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/></svg></span>`;
-  return `<article class="pcard"><button class="pcard-main rip" type="button" data-id="${p.id}" data-v="0"><span class="pthumb">${thumb}</span><span class="pname"><b>${esc(p.name)}</b><span class="ptags">${ptagsHtml(p)}</span></span><span class="parr"><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></span></button>${chips ? `<div class="pvers">${chips}</div>` : ""}</article>`;
+  const thumb=src?`<img loading="lazy" decoding="async" alt="" src="${esc(src)}">`:`<span data-cloud-image="${esc(imageId)}" class="pthumb-empty"><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/></svg></span>`;
+  return `<article class="pcard"><button class="pcard-main rip" type="button" data-id="${esc(p.id)}" data-v="0"><span class="pthumb">${thumb}</span><span class="pname"><b>${esc(p.name)}</b><span class="ptags">${ptagsHtml(p)}</span></span><span class="parr"><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></span></button>${chips ? `<div class="pvers">${chips}</div>` : ""}</article>`;
 }
 function renderCatBar(){
   loadProducts();
@@ -5956,7 +5863,7 @@ function renderCatList(){
       const live = items.filter(p => !(p.status||[]).length); /* 단산·단산예정 상품 사진은 빼고 */
       const pics = (live.length ? live : items).map(cardThumbSrc).filter(Boolean).slice(0,4);
       if(c === "트라이포텐" && pics.length > 2) pics.push(pics.splice(1,1)[0]); /* 스틱형 사진은 맨 오른쪽 */
-      return `<button class="covr-card rip" type="button" data-covr="${esc(c)}"><span class="covr-txt"><b>${esc(c)}</b></span><span class="covr-pics">${pics.map(src => `<img loading="lazy" decoding="async" alt="" src="${src}">`).join("")}</span><span class="covr-go" aria-hidden="true"><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg></span></button>`;
+      return `<button class="covr-card rip" type="button" data-covr="${esc(c)}"><span class="covr-txt"><b>${esc(c)}</b></span><span class="covr-pics">${pics.map(src => `<img loading="lazy" decoding="async" alt="" src="${esc(src)}">`).join("")}</span><span class="covr-go" aria-hidden="true"><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg></span></button>`;
     }).join("") + `</div>`;
     catEmpty.hidden = true;
     renderCatBar();
@@ -6657,7 +6564,7 @@ function promoMatrixHtml(s, items){
   const gv = i => `style="--g0:${(i/qs.length).toFixed(3)};--g1:${((i+1)/qs.length).toFixed(3)}"`;
   const pre = poNamePrefix(items.map(it => String(it.name)));
   const val = (r,i) => i < 0 ? null : r[i];
-  const pic = name => { loadProducts(); const k = pnorm(name), pr = PROD.find(p => pnorm(p.name) === k), src = pr ? cardThumbSrc(pr) : ""; return src ? `<img loading="lazy" decoding="async" alt="" src="${src}">` : ""; };
+  const pic = name => { loadProducts(); const k = pnorm(name), pr = PROD.find(p => pnorm(p.name) === k), src = pr ? cardThumbSrc(pr) : ""; return src ? `<img loading="lazy" decoding="async" alt="" src="${esc(src)}">` : ""; };
   const head = `<tr><th class="pva-p">상품</th>${qs.map((q,i) => `<th class="pva-q" ${gv(i)}>${q}개</th>`).join("")}</tr>`;
   const rows = items.map(it => `<tr><th class="pva-p" scope="row"><span class="pva-pic">${pic(it.name)}</span><span class="pva-nm">${pre?`<small>${esc(pre.trim())}</small>`:""}<b>${esc(pre ? String(it.name).slice(pre.length).trim() : it.name)}</b></span></th>${qs.map((q,qi) => {
     const r = it.rows.find(x => Number(x[iQ]) === q);
@@ -6699,16 +6606,16 @@ function poMatchText(p,q){
 function curPhoneItem(){ return PHONE.find(x => x.id === poState.editing); }
 function bonusTag(b){
   const prod = findProductByMatch(b.match);
-  const label = `${esc(b.name)} ×${b.qty}`;
-  if(prod) return `<button class="tag rip" type="button" data-open="${prod.id}">${label}</button>`;
+  const label = `${esc(b.name)} ×${esc(b.qty)}`;
+  if(prod) return `<button class="tag rip" type="button" data-open="${esc(prod.id)}">${label}</button>`;
   return `<span class="tag">${label}</span>`;
 }
 function tierRow(t, cols={bonus:true,note:true}, pid, ti){
-  const gift = t.g > 0 ? `<span class="po-gift">+${t.g} 증정</span>` : "";
+  const gift = t.g > 0 ? `<span class="po-gift">+${esc(t.g)} 증정</span>` : "";
   const bonus = t.bonus && t.bonus.length ? t.bonus.map(bonusTag).join(" ") : "-";
   const note = t.note ? `<span title="${esc(t.note)}">${esc(t.note)}</span>` : "-";
-  const cart = pid ? `<td class="po-cart-cell"><button class="po-cart-add" type="button" data-cart-add="${esc(pid)}" data-ti="${ti}" aria-label="${t.q}개${t.g?` +${t.g} 증정`:""} 구성 주문 계산에 담기"><span class="pca-t">담기</span></button></td>` : "";
-  return `<tr><td class="po-qty"><b>${t.q}개</b>${gift}</td><td class="po-price">${won(t.price)}</td><td class="po-unit">${won(t.unit)}<small>개당</small></td>${cols.bonus?`<td class="po-bonus">${bonus}</td>`:""}${cols.note?`<td class="po-note-cell">${note}</td>`:""}${cart}</tr>`;
+  const cart = pid ? `<td class="po-cart-cell"><button class="po-cart-add" type="button" data-cart-add="${esc(pid)}" data-ti="${ti}" aria-label="${esc(t.q)}개${t.g?` +${esc(t.g)} 증정`:""} 구성 주문 계산에 담기"><span class="pca-t">담기</span></button></td>` : "";
+  return `<tr><td class="po-qty"><b>${esc(t.q)}개</b>${gift}</td><td class="po-price">${won(t.price)}</td><td class="po-unit">${won(t.unit)}<small>개당</small></td>${cols.bonus?`<td class="po-bonus">${bonus}</td>`:""}${cols.note?`<td class="po-note-cell">${note}</td>`:""}${cart}</tr>`;
 }
 function matchOptionsHtml(sel){
   loadProducts();
@@ -6733,9 +6640,9 @@ function tierEditHtml(t, ti){
     </div>`).join("");
   return `<div class="tier-box" data-ti="${ti}">
     <div class="tier-row">
-      <div><label>수량</label><input type="number" min="1" data-tf="q" value="${t.q}"></div>
-      <div><label>증정</label><input type="number" min="0" data-tf="g" value="${t.g}"></div>
-      <div><label>가격(원)</label><input type="number" min="0" step="100" data-tf="price" value="${t.price}"></div>
+      <div><label>수량</label><input type="number" min="1" data-tf="q" value="${esc(t.q)}"></div>
+      <div><label>증정</label><input type="number" min="0" data-tf="g" value="${esc(t.g)}"></div>
+      <div><label>가격(원)</label><input type="number" min="0" step="100" data-tf="price" value="${esc(t.price)}"></div>
       <div class="tier-unit-disp">개당 ${won(t.unit)}</div>
       <div><label>비고</label><input type="text" data-tf="note" value="${esc(t.note||"")}"></div>
       <button type="button" class="tier-del" data-tierdel="${ti}">구간 삭제</button>
@@ -6753,8 +6660,8 @@ function poEditFormHtml(p){
     <div id="poTiersEdit">${p.tiers.map(tierEditHtml).join("")}</div>
     <button type="button" class="mini-add" id="poAddTier">+ 가격 구간 추가</button>
     <div class="po-editform-actions">
-      <button type="button" class="danger-btn rip" data-po-del="${p.id}"><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></svg>이 상품 삭제</button>
-      <button type="button" class="chip rip primary" data-po-done="${p.id}">완료</button>
+      <button type="button" class="danger-btn rip" data-po-del="${esc(p.id)}"><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></svg>이 상품 삭제</button>
+      <button type="button" class="chip rip primary" data-po-done="${esc(p.id)}">완료</button>
     </div>
   </div>`;
 }
@@ -6762,9 +6669,9 @@ function poCardHtml(p){
   const editing = poState.editing === p.id;
   const remoteBusy = typeof isRemoteEditing==="function" && isRemoteEditing("phone",p.id);
   const prod = findProductByMatch(p.match);
-  const link = prod ? `<button class="po-link rip" type="button" data-open="${prod.id}">제품정보 보기</button>` : `<span class="po-nomatch">제품정보 자료 없음</span>`;
+  const link = prod ? `<button class="po-link rip" type="button" data-open="${esc(prod.id)}">제품정보 보기</button>` : `<span class="po-nomatch">제품정보 자료 없음</span>`;
   const busy = remoteBusy&&!editing ? `<span class="remote-edit-badge">다른 접속자 편집 중</span>` : "";
-  const editBtn = `<button class="po-edit-btn rip ${editing?"on":""}" type="button" data-po-edit="${p.id}" ${remoteBusy&&!editing?"disabled title=\"다른 접속자가 수정 중입니다\"":""}>${editing?"편집 중":remoteBusy?"수정 대기":"수정"}</button>`;
+  const editBtn = `<button class="po-edit-btn rip ${editing?"on":""}" type="button" data-po-edit="${esc(p.id)}" ${remoteBusy&&!editing?"disabled title=\"다른 접속자가 수정 중입니다\"":""}>${editing?"편집 중":remoteBusy?"수정 대기":"수정"}</button>`;
   const histOpen = typeof ENH!=="undefined" && ENH.poHistOpen.has(p.id);
   const meta = typeof auditMetaText==="function" ? (auditMetaText(p, true) || "수정 기록") : "";
   const metaBtn = meta && !editing ? `<button class="au-meta" type="button" data-po-hist="${esc(p.id)}" aria-expanded="${histOpen}" title="등록·수정 기록 보기">${esc(meta)}</button>` : "";
@@ -6779,11 +6686,11 @@ function poCardHtml(p){
   return `<article class="po-card ${editing?"editing":""}"><div class="po-card-h"><b>${esc(p.name)}</b>${busy}${metaBtn}${editing?"":link}${editBtn}</div>${body}</article>`;
 }
 /* ===== 전화주문 가격표: 카테고리마다 비교표(줄은 상품, 칸은 수량) ===== */
-function poThumb(p){ const pr = findProductByMatch(p.match), src = pr ? cardThumbSrc(pr) : ""; return src ? `<img loading="lazy" decoding="async" alt="" src="${src}">` : ""; }
+function poThumb(p){ const pr = findProductByMatch(p.match), src = pr ? cardThumbSrc(pr) : ""; return src ? `<img loading="lazy" decoding="async" alt="" src="${esc(src)}">` : ""; }
 function poNum(n){ return Number(n||0).toLocaleString("ko-KR"); }
 function poActsHtml(p){
   const prod = findProductByMatch(p.match);
-  return `${prod?`<button class="po-link rip" type="button" data-open="${prod.id}">제품정보</button>`:""}<button class="po-edit-btn rip" type="button" data-po-edit="${p.id}">수정</button>`;
+  return `${prod?`<button class="po-link rip" type="button" data-open="${esc(prod.id)}">제품정보</button>`:""}<button class="po-edit-btn rip" type="button" data-po-edit="${esc(p.id)}">수정</button>`;
 }
 /* A: 비교표 - 줄은 상품, 칸은 수량 */
 function poNamePrefix(names){
@@ -6804,7 +6711,7 @@ function poMatrixHtml(items){
     const ti = p.tiers.findIndex(t => Number(t.q) === q), t = p.tiers[ti];
     if(!t) return `<td class="pva-q pva-none" ${gv(qi)}><span aria-label="없음">·</span></td>`;
     const bonus = t.bonus && t.bonus.length ? `<span class="pva-bonus" title="${esc(t.bonus.map(x => `${x.name} ×${x.qty}`).join(", "))}">+ ${esc(t.bonus.map(x => `${x.name} ${x.qty}개`).join(", "))}</span>` : "";
-    return `<td class="pva-q" ${gv(qi)}><button class="pva-cell" type="button" data-cart-add="${esc(p.id)}" data-ti="${ti}" title="주문 계산에 담기">${t.g>0?`<span class="pva-gift">+${t.g} 증정</span>`:""}<b>${poNum(t.price)}</b><small>개당 ${poNum(t.unit)}</small>${bonus}</button></td>`;
+    return `<td class="pva-q" ${gv(qi)}><button class="pva-cell" type="button" data-cart-add="${esc(p.id)}" data-ti="${ti}" title="주문 계산에 담기">${t.g>0?`<span class="pva-gift">+${esc(t.g)} 증정</span>`:""}<b>${poNum(t.price)}</b><small>개당 ${poNum(t.unit)}</small>${bonus}</button></td>`;
   }).join("")}</tr>`).join("");
   return `<div class="pva-wrap"><table class="pva${qs.length < 4 ? " few" : ""}">${head}${rows}</table></div>`;
 }
@@ -6837,7 +6744,7 @@ function renderPoList(){
       const prs = PHONE.filter(p => p.cat === c).map(p => findProductByMatch(p.match)).filter(Boolean), live = prs.filter(pr => !(pr.status||[]).length); /* 단산·단산예정 상품 사진은 빼고 */
       const pics = [...new Set((live.length ? live : prs).map(cardThumbSrc).filter(Boolean))].slice(0,4);
       if(c === "트라이포텐" && pics.length > 2) pics.push(pics.splice(1,1)[0]);
-      return `<button class="covr-card rip" type="button" data-covr="${esc(c)}"><span class="covr-txt"><b>${esc(c)}</b></span><span class="covr-pics">${pics.map(src => `<img loading="lazy" decoding="async" alt="" src="${src}">`).join("")}</span><span class="covr-go" aria-hidden="true"><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg></span></button>`;
+      return `<button class="covr-card rip" type="button" data-covr="${esc(c)}"><span class="covr-txt"><b>${esc(c)}</b></span><span class="covr-pics">${pics.map(src => `<img loading="lazy" decoding="async" alt="" src="${esc(src)}">`).join("")}</span><span class="covr-go" aria-hidden="true"><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg></span></button>`;
     }).join("") + `</div>`;
     poEmpty.hidden = true;
     renderPoBar();
@@ -7364,6 +7271,8 @@ async function logoutApp(){
   if(logoutBtn){ logoutBtn.disabled=true; logoutBtn.setAttribute("aria-busy","true"); }
   try{
     if(FBX.user && FBX.connected){ try{ await syncDiffToCloud(); }catch(_){} }
+    /* 이전 동기화가 아직 돌고 있으면 위 호출은 바로 끝난다: 못 보낸 수정은 복구용 임시 저장에 남기고 나간다 */
+    try{ scanLocalDirty(); if(hasCloudPending()) writeDraft(false); }catch(_){}
     await FBX.authSignOut();
   }catch(err){
     console.error("Firebase logout failed",err);
@@ -7435,6 +7344,15 @@ function renderRemoteChanges(){
     }
   },100);
 }
+const remoteSortKinds=new Set(); let remoteFlushQueued=false;
+function flushRemoteBatch(){
+  remoteFlushQueued=false;
+  for(const kind of remoteSortKinds) kindArray(kind).sort((a,b)=>{
+    const ai=kindId(kind,a,0),bi=kindId(kind,b,0);
+    return (cloudOrder[kind].get(ai)??999999)-(cloudOrder[kind].get(bi)??999999);
+  });
+  remoteSortKinds.clear(); syncEmbeddedTags();
+}
 function applyRemoteChild(kind,id,raw,removed,force){
   if(cloudApplying && !force) return;
   const arr=kindArray(kind);
@@ -7474,12 +7392,12 @@ function applyRemoteChild(kind,id,raw,removed,force){
     if(idx>-1){ if(itemSig(arr[idx],order)!==sig) arr[idx]=d; } else arr.push(d);
     localDirty[kind].delete(id);
     cloudBase[kind].set(id,sig); cloudOrder[kind].set(id,order);
-    arr.sort((a,b)=>{
-      const ai=kindId(kind,a,0),bi=kindId(kind,b,0);
-      return (cloudOrder[kind].get(ai)??999999)-(cloudOrder[kind].get(bi)??999999);
-    });
+    remoteSortKinds.add(kind);
   }
-  syncEmbeddedTags(); renderRemoteChanges();
+  /* 원격 변경이 한꺼번에 수백 건 와도 정렬·태그 동기화는 한 번만: 같은 틱의 이벤트가 끝난 직후(마이크로태스크) 처리해
+     사용자 입력(scanLocalDirty)이 정렬 안 된 목록을 보는 일은 없다 */
+  if(!remoteFlushQueued){ remoteFlushQueued=true; queueMicrotask(flushRemoteBatch); }
+  renderRemoteChanges();
   if(FBX.connected) setCloudStatus("실시간 연결","live");
 }
 function detachCloud(){
@@ -7633,7 +7551,7 @@ async function seedOrLoadCloud(){
 }
 function scheduleCloudSync(immediate){
   if(cloudApplying || !FBX.user) return;
-  scanLocalDirty();
+  if(immediate || FBX.syncing) scanLocalDirty();   /* 입력마다 전체를 훑지 않는다: 0.9초 뒤 syncDiffToCloud가 다시 훑고 보낸다 */
   if(FBX.syncing){ cloudSyncQueued=true; return; }
   clearTimeout(cloudSaveTimer);
   cloudSaveTimer=setTimeout(syncDiffToCloud, immediate?80:900);
@@ -8046,7 +7964,7 @@ function initSheetHub(){
      글자를 드래그해 선택한 상태면 원래대로 선택한 부분만 복사한다. */
   document.addEventListener("keydown", e => {
     if(!faqDetail.classList.contains("on") || !(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey) return;
-    if(replaceModal.classList.contains("on") || dupModal.classList.contains("on") || e.target.closest("input,textarea,select,[contenteditable]")) return;
+    if(dupModal.classList.contains("on") || e.target.closest("input,textarea,select,[contenteditable]")) return;
     if(String(window.getSelection && window.getSelection() || "").trim()) return;
     if(e.code === "KeyC"){ e.preventDefault(); faqDetailCopyA.click(); }
   });
@@ -8063,7 +7981,7 @@ function initSheetHub(){
 
 /* ===== 팝업이 열려 있으면 Tab 이동을 그 안에서만 돌게 한다 ===== */
 (function(){
-  const LAYERS = ["#helpModal.on .help-panel", "#zoom.on", "#pm.on .pm-panel", "#dupModal.on .kw-panel", "#replaceModal.on .kw-panel", "#trashModal.on .kw-panel", "#statsModal.on .kw-panel", "#faqForm.on .kw-panel", "#faqDetail.on .kw-panel", "#kw.on .kw-panel", "#wizard.on"];
+  const LAYERS = ["#helpModal.on .help-panel", "#zoom.on", "#pm.on .pm-panel", "#dupModal.on .kw-panel", "#trashModal.on .kw-panel", "#statsModal.on .kw-panel", "#faqForm.on .kw-panel", "#faqDetail.on .kw-panel", "#kw.on .kw-panel", "#wizard.on"];
   const FOCUSABLE = 'a[href],button:not([disabled]),input:not([disabled]):not([type=hidden]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
   document.addEventListener("keydown", e => {
     if(e.key !== "Tab") return;
@@ -9916,7 +9834,7 @@ function enhanceCloudStop(){
 /* 로그아웃하면 화면에 불러온 상담 자료를 모두 비운다(같은 컴퓨터를 다른 사람이 쓸 때를 대비). */
 function clearLoadedData(){
   try{ closeFaqDetail(false); }catch(e){}
-  try{ closeForm(); closePm(); closeCatalog(); closePhone(); closeKw(); closeWiz(); closeReplaceModal(); }catch(e){}
+  try{ closeForm(); closePm(); closeCatalog(); closePhone(); closeKw(); closeWiz(); }catch(e){}
   clearTimeout(autosaveTimer);
   FAQ_DATA.length = 0;
   loadProducts(); PROD.length = 0;
@@ -10646,7 +10564,6 @@ const DEFAULT_OPTIONS={
 const STATUSES=["접수","처리중","보류","처리완료"],STATUS_TONE={"접수":"blue","처리중":"yellow","보류":"orange","처리완료":"green"};
 /* 장기 미처리 기준일은 옵션 관리에서 바꾼다. */
 const agedDays=()=>Math.max(1,Math.round(Number(options.agedDays)||7));
-const agedLabel=()=>`장기 미처리(${agedDays()}일 초과)`;
 const TONES=["red","blue","orange","yellow","purple","green","gray"];
 const XLSX_URL="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js";
 const ICON={
@@ -10658,7 +10575,7 @@ const ic=n=>`<svg class="vi" viewBox="0 0 24 24" aria-hidden="true">${ICON[n]}</
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const pad=n=>String(n).padStart(2,"0");
 const todayIso=()=>{const d=new Date();return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate());};
-const fmtDate=s=>s?s.replace(/-/g,"."):"";
+const fmtDate=s=>s?esc(String(s).replace(/-/g,".")):"";
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
 const fb=()=>(typeof FBX!=="undefined"&&FBX&&FBX.ready&&FBX.user&&FBX.api&&FBX.db)?FBX:null;
 const vref=p=>FBX.api.ref(FBX.db,FIREBASE_ROOT+"/voc"+(p?"/"+p:""));
@@ -10687,8 +10604,6 @@ const norm=v=>v==null||v===""||(Array.isArray(v)&&!v.length)?null:v;
 const same=(a,b)=>JSON.stringify(norm(a))===JSON.stringify(norm(b));
 const who=()=>S.me||FBX.loginId||"사용자";
 function getStatus(it){if(it.closedAt)return "처리완료";return it.status&&it.status!=="처리완료"?it.status:(it.status==="처리완료"?"처리중":"접수");}
-function ageDays(it){if(it.closedAt||!it.receivedAt)return 0;return Math.floor((new Date(todayIso()+"T00:00:00")-new Date(it.receivedAt+"T00:00:00"))/DAY);}
-function isAged(it){return ageDays(it)>agedDays();}
 /* 접수일은 비울 수 없고, 처리완료일은 접수일보다 앞설 수 없다. 연도를 한 자리씩 입력하는 중(2000년 이전 값)에는 검사하지 않는다. */
 function dateError(it,f,v){
   if(!it||(f!=="receivedAt"&&f!=="closedAt"))return "";
@@ -10822,7 +10737,8 @@ async function flush(id){
     if(d){await createDraft(d);if(!pending[id]){delete retryMs[id];saveFor(id,"저장됨");return;}}
     const all=pending[id]; if(!all)return;
     /* 다른 사람이 지운 건에 저장하면 일부 값만 되살아나므로 버린다. */
-    if(!items.has(id)&&!unsaved.has(id)){delete pending[id];return;}
+    /* 최근 N건만 불러온 상태에서는 범위 밖으로 밀려나도 지워진 게 아니다: 휴지통에 있을 때만 버린다 */
+    if(!items.has(id)&&!unsaved.has(id)&&(!S.capped||trash[id])){delete pending[id];return;}
     /* 충돌한 칸은 사용자가 고를 때까지 보내지 않는다. */
     const held=conflicts[id]||{},rest={};p={};
     for(const[k,v]of Object.entries(all))(held[k]?rest:p)[k]=v;
@@ -11002,7 +10918,6 @@ const maskOn=()=>{try{return localStorage.getItem(MASK_KEY)==="1";}catch(e){retu
 const maskName=v=>{const s=String(v||"").trim(),a=[...s];if(!a.length)return "";if(a.length===1)return "*";if(a.length===2)return a[0]+"*";return a[0]+"*".repeat(a.length-2)+a[a.length-1];};
 const maskPhone=v=>{const s=String(v||"").trim();if(!s)return "";const m=s.match(/^(\d{2,3})-?(\d{3,4})-?(\d{4})$/);if(m)return `${m[1]}-${"*".repeat(m[2].length)}-${m[3]}`;const a=[...s];if(a.length<=4)return "*".repeat(a.length);return a.slice(0,3).join("")+"*".repeat(Math.max(1,a.length-7))+a.slice(-4).join("");};
 const custName=it=>maskOn()?maskName(it.customer):(it.customer||"");
-const agePill=it=>isAged(it)?`<span class="v-pill t-red" title="접수 후 ${ageDays(it)}일 경과">${ageDays(it)}일</span>`:"";
 /* 알림은 FAQ 화면과 같은 토스트 하나로 띄운다. */
 function toast(m){if(typeof showToast==="function"){showToast(m);return;}if(!root)return;const t=root.querySelector(".v-toast");t.textContent=m;t.style.display="block";clearTimeout(t._t);t._t=setTimeout(()=>t.style.display="none",2600);}
 function go(view,id,force){
@@ -11853,6 +11768,8 @@ async function bulkRead(file){
     const rows=[];
     grid.slice(1).forEach((a,i)=>{if(a.every(v=>v==null||String(v).trim()===""))return;const row={};head.forEach((h,j)=>row[h]=a[j]);rows.push({r:i+2,row});});
     if(!rows.length)throw new Error("입력된 행이 없습니다.");
+    /* 최근 N건만 불러온 상태면 옛 VOC번호가 '없는 번호'로 거절되므로 전체를 먼저 불러온다 */
+    if(S.capped&&head.includes("VOC번호")){S.limitN=0;S.loaded=false;subscribeItems();for(let i=0;i<300&&!S.loaded;i++)await new Promise(r=>setTimeout(r,100));if(!S.loaded)throw new Error("전체 VOC를 불러오지 못했습니다. 잠시 뒤 다시 올려 주세요.");}
     const {out,updates,errors,unchanged}=parseRows(rows,head);
     if(token!==bulkToken||!document.getElementById("vBulk"))return;
     bulkState={out,updates};
@@ -12467,7 +12384,7 @@ const ic=n=>`<svg class="vi" viewBox="0 0 24 24" aria-hidden="true">${ICON[n]}</
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const pad=n=>String(n).padStart(2,"0");
 const todayIso=()=>{const d=new Date();return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate());};
-const fmtDate=s=>s?s.replace(/-/g,"."):"";
+const fmtDate=s=>s?esc(String(s).replace(/-/g,".")):"";
 const uniq=a=>[...new Set(a.filter(Boolean))];
 const fb=()=>(typeof FBX!=="undefined"&&FBX&&FBX.ready&&FBX.user&&FBX.api&&FBX.db)?FBX:null;
 const rref=p=>FBX.api.ref(FBX.db,FIREBASE_ROOT+"/returns"+(p?"/"+p:""));
@@ -12739,7 +12656,8 @@ function deleteGroups(keys){
   for(const k of keys){const g=G.get(k);if(!g)continue;n++;for(const {id} of g.lines)ups["items/"+id]=null;}
   if(!n)return;
   const label=`반품 ${n}건 삭제`;
-  commit(ups,label).then(()=>{const rec=UNDO[UNDO.length-1];showUndoToast(`반품 ${n}건을 삭제했습니다. (Ctrl+Z)`,()=>undo(rec));},saveFail);
+  const p=commit(ups,label),rec=UNDO[UNDO.length-1];   /* 서버 응답 전에 다른 처리를 해도 이 삭제 기록을 되돌리게 바로 잡는다 */
+  p.then(()=>{showUndoToast(`반품 ${n}건을 삭제했습니다. (Ctrl+Z)`,()=>undo(rec));},saveFail);
 }
 async function savePlan(){
   const F=fb(),p=plan;if(!p||!(p.fresh.length+p.fill.length))return;
@@ -12772,6 +12690,9 @@ function setResult(ids,text,k,seen){
     const old=String(items.get(id)?.result||"");if(old!==(text||""))ups[`items/${id}/hist/${hk}`]={f:old,t:text||"",by:me,at:ts};}
   commit(ups,`처리결과 '${text||"미처리"}'`).catch(saveFail);noteAct(ids,text||"미처리로 되돌림");
 }
+/* 입력 창을 연 뒤 다른 사람이 같은 칸을 바꿨으면 덮어쓰기 전에 묻는다(처리결과의 seen 확인과 같은 일) */
+const askOver=(changed,lab)=>changed?uiConfirm(`그 사이 다른 사람이 ${lab}을(를) 바꿨습니다.
+내 값으로 덮어쓸까요?`,{ok:"내 것으로 바꾸기"}):Promise.resolve(true);
 /* 사방넷 반품처리 표시. 끄면 처리자·일시도 지운다. */
 function setSabang(ids,on){
   const F=fb();if(!F){toast("서버에 연결되는 중입니다.");return;}
@@ -12785,13 +12706,15 @@ function editMemo(g){
   const cur=uniq(g.lines.map(l=>String(l.memo||"").trim())).join(", ");
   uiPrompt("반품메모 수정\n비우고 확인을 누르면 메모를 지웁니다.",{value:cur,placeholder:"반품메모",max:200}).then(t=>{
     if(t==null)return;t=t.trim();if(t===cur)return;
+    const ids=g.lines.map(l=>l.id),now=uniq(ids.map(id=>String(items.get(id)?.memo||"").trim())).join(", ");
+    return askOver(now!==cur,"반품메모").then(ok=>{if(!ok)return;
     const F=fb();if(!F){toast("서버에 연결되는 중입니다.");return;}
-    const ups={},ts=F.api.serverTimestamp(),me=who(),ids=g.lines.map(l=>l.id);
+    const ups={},ts=F.api.serverTimestamp(),me=who();
     const hk="h"+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
     for(const id of ids){ups[`items/${id}/memo`]=t||null;ups[`items/${id}/memoAt`]=ts;ups[`items/${id}/memoBy`]=me;
       ups[`items/${id}/hist/${hk}`]={k:"memo",f:String(items.get(id)?.memo||"").trim(),t,by:me,at:ts};}
     commit(ups,"반품메모 수정").catch(saveFail);noteAct(ids,"반품메모 수정");
-  });
+  });});
 }
 /* 고객명(한 상자 전체)·상품명·수량(줄 하나) 수기 수정. 바뀐 값은 수정기록(hist)에 남고 Ctrl+Z로 되돌릴 수 있다. */
 /* 반품 정보 수정(판매처·택배사·주문번호·반품운송장·원송장): 한 상자의 모든 줄에 같이 넣는다.
@@ -12819,6 +12742,8 @@ function saveBoxEdit(){
   const ch=[...w.querySelectorAll("input[data-f]")].map(i=>[i.dataset.f,i.value.trim(),i.dataset.was]).filter(([,v,was])=>v!==was);
   if(!ch.length){closeBoxEdit();return;}
   if(ch.some(([f,v])=>f==="retTrack"&&!v)){toast("반품운송장은 비울 수 없습니다.");return;}
+  const moved=ch.filter(([f,,was])=>uniq(g.lines.map(l=>String((RAW.get(l.id)||{})[f]??"").trim())).join(", ")!==was);
+  if(moved.length&&!w.dataset.over){askOver(true,moved.map(([f])=>HLAB[f]).join("·")).then(ok=>{if(ok){w.dataset.over="1";saveBoxEdit();}});return;}
   const ups={},ts=F.api.serverTimestamp(),me=who(),hk="h"+Date.now().toString(36)+Math.random().toString(36).slice(2,6),ids=g.lines.map(l=>l.id);
   for(const id of ids)for(const [f,v] of ch){const old=String((RAW.get(id)||{})[f]??"");if(old===v)continue;
     ups[`items/${id}/${f}`]=v||null;ups[`items/${id}/hist/${hk}${f}`]={k:f,f:old,t:v,by:me,at:ts};}
@@ -12833,13 +12758,15 @@ function editField(lines,f){
     let v=t;
     if(f==="qty"){const n=Number(t.replace(/[,\s개]/g,""));if(!Number.isInteger(n)||n<1){toast("수량은 1 이상의 숫자로 입력해주세요.");return;}v=n;}
     else if(!t){toast(`${lab}을(를) 비울 수는 없습니다.`);return;}
+    const now=uniq(lines.map(l=>String((items.get(l.id)||l)[f]??"").trim())).join(", ");
+    return askOver(now!==cur,lab).then(ok=>{if(!ok)return;
     const F=fb();if(!F){toast("서버에 연결되는 중입니다.");return;}
     const ups={},ts=F.api.serverTimestamp(),me=who(),hk="h"+Date.now().toString(36)+Math.random().toString(36).slice(2,6),ids=lines.map(l=>l.id);
     for(const id of ids){const old=RAW.get(id)?.[f];if(String(old??"")===String(v))continue;
       ups[`items/${id}/${f}`]=v;ups[`items/${id}/hist/${hk}`]={k:f,f:String(old??""),t:String(v),by:me,at:ts};}
     if(!Object.keys(ups).length)return;
     commit(ups,`${lab} 수정`).catch(saveFail);noteAct(ids,`${lab} 수정`);
-  });
+  });});
 }
 function setOut(ids,n){
   const F=fb();if(!F){toast("서버에 연결되는 중입니다.");return;}
@@ -13164,7 +13091,7 @@ function body(full){
     <td class="r-sel r-box" data-act="box-edit" tabindex="0" data-v="${k}" title="${esc(g.seller)} · 눌러서 판매처·주문번호·송장 수정">${g.seller?(([m,...s])=>`<b>${esc(m)}</b>${s.length?`<small>${esc(s.join(" "))}</small>`:""}`)(g.seller.split("_")):""}</td>
     <td class="r-fit r-cust r-ed" data-act="ed-cust" tabindex="0" data-v="${k}" title="${esc(many(g,"customer").join(", "))} · 눌러서 수정">${esc(many(g,"customer").join(", "))}${histChip(g)}${voc?`<div class="r-tags">${voc}</div>`:""}</td>
     <td class="r-fit r-prod">${g.lines.map(l=>`<div class="r-ed" role="button" data-act="ed-prod" tabindex="0" data-v="${k}" data-id="${esc(l.id)}" title="${esc(l.product)} · 눌러서 수정">${esc(l.product)}</div>`).join("")}</td>
-    <td class="r-fit r-qty">${g.lines.map(l=>`<div class="r-ed" role="button" data-act="ed-qty" tabindex="0" data-v="${k}" data-id="${esc(l.id)}" title="눌러서 수량 수정">${l.qty||""}</div>`).join("")}</td>
+    <td class="r-fit r-qty">${g.lines.map(l=>`<div class="r-ed" role="button" data-act="ed-qty" tabindex="0" data-v="${k}" data-id="${esc(l.id)}" title="눌러서 수량 수정">${esc(l.qty||"")}</div>`).join("")}</td>
     <td class="r-memo${g.memo.length?" on":""}" data-act="memo" tabindex="0" data-v="${k}" title="눌러서 반품메모 수정">${esc(memo)}${(ml=>ml?`<span class="r-memoby" title="${esc(by(ml.memoBy,ml.memoAt))} 수정">수정 · ${esc(ml.memoBy||"")}</span>`:"")(g.lines.find(l=>l.memoAt))}</td>
     <td class="r-ord r-box" data-act="box-edit" tabindex="0" data-v="${k}" title="빈 곳을 눌러 수정 · 번호를 누르면 복사">${many(g,"orderNo").map(cp).join("")}</td>
     <td class="r-fit r-trk r-box" data-act="box-edit" tabindex="0" data-v="${k}">${many(g,"retTrack").map(v=>track(g,v)).join("")}${many(g,"orgTrack").map(v=>`<div class="r-org" title="원송장"><span>원</span>${cp(v)}</div>`).join("")}</td>
@@ -13482,7 +13409,7 @@ const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;"
 const pad=n=>String(n).padStart(2,"0");
 const isoOf=d=>d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate());
 const todayIso=()=>isoOf(new Date());
-const fmtDate=s=>s?s.replace(/-/g,"."):"";
+const fmtDate=s=>s?esc(String(s).replace(/-/g,".")):"";
 const toast=m=>showToast(m);
 const fb=()=>(typeof FBX!=="undefined"&&FBX&&FBX.ready&&FBX.user&&FBX.api&&FBX.db)?FBX:null;
 const cref=p=>FBX.api.ref(FBX.db,FIREBASE_ROOT+"/crm"+(p?"/"+p:""));
@@ -13742,7 +13669,7 @@ function sortRows(arr,get,st){
 const th=(t,k,label,cls="")=>{const st=SORT[t],on=st&&st.k===k;return `<th class="c-sort${cls?" "+cls:""}${on?(st.d>0?" s-asc":" s-desc"):""}" data-act="sort" data-t="${t}" data-k="${k}" aria-sort="${on?(st.d>0?"ascending":"descending"):"none"}" title="눌러서 정렬">${label}</th>`;};
 function toggleSort(t,k){const st=SORT[t];SORT[t]=!st||st.k!==k?{k,d:1}:st.d>0?{k,d:-1}:null;}
 const tGet=(ref,bought,amt)=>(t,k)=>k==="n"?t.n:k==="p"?t.p:k==="l"?t.l:k==="d"?(t.l?daysBetween(t.l,ref):""):k==="o"?(t.o||0):k==="a"?(t.a||""):k==="pr"?t.pr:k==="b"?(bought&&bought.has(t.p)?1:0):k==="ba"?(amt&&amt.get(t.p)||0):"";
-const tRow=(t,ref,mark,amt)=>`<tr><td>${esc(t.n||"")}</td><td>${fmtPhone(t.p)}</td><td>${fmtDate(t.l||"")}</td><td class="c-num">${t.l?num(daysBetween(t.l,ref)):"-"}</td><td class="c-num">${num(t.o||0)}</td>${mark?"":`<td class="c-num">${t.a?num(t.a):"-"}</td>`}<td title="${esc(t.pr||"")}">${esc(t.pr||"")}</td>${mark?`<td>${mark(t)}</td><td class="c-num">${amt&&amt.has(t.p)?(amt.get(t.p)?num(amt.get(t.p)):"-"):""}</td>`:""}</tr>`;
+const tRow=(t,ref,mark,amt)=>`<tr><td>${esc(t.n||"")}</td><td>${esc(fmtPhone(t.p))}</td><td>${fmtDate(t.l||"")}</td><td class="c-num">${t.l?num(daysBetween(t.l,ref)):"-"}</td><td class="c-num">${num(t.o||0)}</td>${mark?"":`<td class="c-num">${t.a?num(t.a):"-"}</td>`}<td title="${esc(t.pr||"")}">${esc(t.pr||"")}</td>${mark?`<td>${mark(t)}</td><td class="c-num">${amt&&amt.has(t.p)?(amt.get(t.p)?num(amt.get(t.p)):"-"):""}</td>`:""}</tr>`;
 const T_HEAD=(t,extra)=>`<thead><tr>${th(t,"n","고객명")}${th(t,"p","휴대폰")}${th(t,"l","마지막 구매일")}${th(t,"d","경과일","c-num")}${th(t,"o","구매 횟수","c-num")}${extra?"":th(t,"a","총 구매액","c-num")}${th(t,"pr","구매 상품")}${extra?th(t,"b",extra)+th(t,"ba","전화주문 금액","c-num"):""}</tr></thead>`;
 const toT=c=>({n:c.name||"",p:c.phone,l:c.last||"",o:c.orders,a:c.amount||0,pr:[...c.prod.keys()].join(", ")});
 function drawRes(){
@@ -13767,11 +13694,12 @@ async function extract(){
 const XLSX_CDN="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js";
 let xlsxP=null;
 const loadX=()=>window.XLSX?Promise.resolve(window.XLSX):(xlsxP=xlsxP||new Promise((res,rej)=>{const sc=document.createElement("script");sc.src=XLSX_CDN;sc.onload=()=>res(window.XLSX);sc.onerror=()=>{xlsxP=null;rej(new Error("엑셀 읽기 도구를 불러오지 못했습니다. 인터넷 연결을 확인해주세요."));};document.head.appendChild(sc);}));
+const csvText=buf=>{try{return new TextDecoder("utf-8",{fatal:true}).decode(buf);}catch(_){return new TextDecoder("euc-kr").decode(buf);}};   /* CP949 CSV(한국어 엑셀) 대응 */
 async function readTableFile(file){
   const X=await loadX();let buf=new Uint8Array(await file.arrayBuffer()),name=file.name;
   if(/\.zip$/i.test(name)){const z=X.CFB.read(buf,{type:"array"});const i=z.FullPaths.findIndex(f=>/\.(xlsx|xls|csv)$/i.test(f));
     if(i<0)throw new Error("zip 안에 엑셀 파일이 없습니다.");buf=z.FileIndex[i].content;name=z.FullPaths[i].split("/").pop();}
-  const wb=X.read(buf,{type:"array",cellDates:true}),ws=wb.Sheets[wb.SheetNames[0]];
+  const wb=/\.csv$/i.test(name)?X.read(csvText(buf),{type:"string",cellDates:true}):X.read(buf,{type:"array",cellDates:true}),ws=wb.Sheets[wb.SheetNames[0]];
   const rows=X.utils.sheet_to_json(ws,{header:1,raw:true,defval:""}).map(r=>r.map(c=>c instanceof Date?`${c.getFullYear()}-${pad(c.getMonth()+1)}-${pad(c.getDate())} ${pad(c.getHours())}:${pad(c.getMinutes())}`:String(c)));
   return {name,rows:rows.filter(r=>r.some(c=>c.trim()))};
 }
@@ -14902,15 +14830,6 @@ if(fb())start();
 #homeApp .dp-tile{display:flex;flex-direction:column;min-width:0;padding:17px 19px;border-radius:16px;background:var(--surface);box-shadow:var(--hair)}
 #homeApp .dp-tile>span{font-size:13px;font-weight:500;color:var(--muted)}
 #homeApp .dp-w2{grid-column:span 2}#homeApp .dp-full{grid-column:1/-1}
-#homeApp .dp-kpi b,#homeApp .dp-cmp b{display:block;margin-top:4px;font-size:30px;font-weight:700;letter-spacing:-.025em;line-height:1.2;color:var(--ink);font-variant-numeric:tabular-nums}
-#homeApp .dp-kpi b small,#homeApp .dp-cmp b small{margin-left:2px;font-size:15px;font-weight:500;color:var(--muted)}
-#homeApp .dp-kpi b.dp-t{font-size:26px}
-#homeApp .dp-kpi p{margin:auto 0 0;padding-top:10px;font-size:13px;color:var(--muted)}
-#homeApp .dp-kpi p strong{color:var(--ink);font-weight:600}
-#homeApp .dp-bar{height:6px;margin-top:12px;border-radius:3px;background:var(--fill-2);overflow:hidden}
-#homeApp .dp-bar i{display:block;height:100%;border-radius:3px;background:var(--brand)}
-#homeApp .dp-delta{margin-top:auto;padding-top:8px;font-size:13px;font-weight:500;color:var(--muted);font-variant-numeric:tabular-nums}
-#homeApp .dp-delta.up{color:var(--ok)}#homeApp .dp-delta.down{color:var(--danger)}
 #homeApp .dp-rows{display:grid;grid-template-columns:minmax(0,9em) minmax(0,1fr) auto auto;align-items:center;gap:7px 10px;margin-top:12px;font-size:13px}
 #homeApp .dp-row{display:contents}
 #homeApp .dp-rows>.dp-none{grid-column:1/-1}
@@ -15031,8 +14950,8 @@ const addM=(ym,n)=>{const d=D(ym+"-01");d.setMonth(d.getMonth()+n);return iso(d)
 const hms=s=>{s=Math.round(s||0);return Math.floor(s/3600)+":"+pad(Math.floor(s%3600/60))+":"+pad(s%60);};
 const ms=s=>{s=Math.round(s||0);return Math.floor(s/60)+"분 "+pad(s%60)+"초";};
 const today=()=>iso(new Date());
-/* 2026 공휴일(운영통계 엑셀 S열과 같음). 다른 해는 주말만 뺀다. */
-const HOLI=new Set(["2026-01-01","2026-02-16","2026-02-17","2026-02-18","2026-03-01","2026-05-05","2026-05-24","2026-06-03","2026-08-15","2026-09-24","2026-09-25","2026-09-26","2026-10-03","2026-10-09","2026-12-25"]);
+/* 2026 공휴일: 운영통계 엑셀 S열 + 엑셀에 빠진 대체공휴일(3/2·5/25·8/17·10/5). 다른 해는 주말만 뺀다. */
+const HOLI=new Set(["2026-01-01","2026-02-16","2026-02-17","2026-02-18","2026-03-01","2026-03-02","2026-05-05","2026-05-24","2026-05-25","2026-06-03","2026-08-15","2026-08-17","2026-09-24","2026-09-25","2026-09-26","2026-10-03","2026-10-05","2026-10-09","2026-12-25"]);
 const workDays=(a,b)=>{let n=0;for(let s=a;s<=b;s=addD(s,1)){const w=D(s).getDay();if(w&&w!==6&&!HOLI.has(s))n++;}return n;};
 /* 채널명 → 대표채널 (운영통계 엑셀 '채널변환' 표). 없으면 '기타'. */
 const CH={"전화주문":["전화주문"],"네이버":["네이버","네이버(V)"],"쿠팡":["쿠팡","쿠팡(V)"],
@@ -15061,8 +14980,10 @@ async function unzip(buf){
   }
   return out;
 }
+/* 한국어 엑셀의 'CSV(쉼표로 분리)'는 CP949로 저장된다: UTF-8로 안 읽히면 euc-kr로 읽는다 */
+const csvText=buf=>{try{return new TextDecoder("utf-8",{fatal:true}).decode(buf);}catch(_){return new TextDecoder("euc-kr").decode(buf);}};
 async function sheetRows(name,buf){
-  const X=await xlsx(),wb=X.read(buf,{type:"array",cellDates:false,raw:false});
+  const X=await xlsx(),wb=/\.csv$/i.test(name)?X.read(csvText(buf),{type:"string",raw:false}):X.read(buf,{type:"array",cellDates:false,raw:false});
   return wb.SheetNames.filter(n=>n!=="hidden").map(n=>({name:name+(wb.SheetNames.length>1?" · "+n:""),rows:X.utils.sheet_to_json(wb.Sheets[n],{header:1,raw:false,defval:""})}));
 }
 const pasteRows=t=>t.replace(/\r/g,"").split("\n").filter(l=>l.trim()).map(l=>l.split("\t"));
@@ -15122,7 +15043,7 @@ function detect(rows){
     /* 입금확인 시트엔 홈쇼핑 등 다른 판매처도 섞여 있어, 판매처에 '전화주문'이 든 줄만 올린다(판매처 칸이 없으면 줄 전체에서 찾는다) */
     const isPhone=r=>String(bc("판매처")>=0?r[bc("판매처")]??"":r.join(" ")).replace(/\s+/g,"").includes("전화주문");
     for(const r of body){if(!looks(r))continue;if(!isPhone(r)){other++;continue;}const d=toISO(r[bc("입금날짜")]),a=digits(r[bc("입금액")]);if(!d){skip++;continue;}   /* 엑셀과 같이 입금날짜가 있는 줄만 매출로 본다 */
-      out.push({k:K([toISO(r[bc("날짜")])||"",r[bc("판매처")]||"",r[bc("입금자명")]||"",a,r[bc("주문상품명")]||"",r[bc("수량")]||"",r[bc("내용")]||"",d,r[bc("입금확인")]||"",r[bc("비고")]||""].map(x=>String(x).trim()).join("|")),d,a});}
+      out.push({k:K([toISO(r[bc("날짜")])||"",r[bc("판매처")]||"",r[bc("입금자명")]||"",a,r[bc("주문상품명")]||"",r[bc("수량")]||"",r[bc("내용")]||"",d].map(x=>String(x).trim()).join("|")),d,a});}   /* 나중에 채우는 입금확인·비고는 키에 넣지 않는다(다시 올리면 두 번 잡히던 문제) */
     return {type:"bank",label:"입금(전화주문)",rows:out,skip,other};
   }
   return null;
@@ -15375,6 +15296,9 @@ async function save(){
     const up={},done=[];
     for(const f of found){
       if(f.bad||!f.rows.length)continue;
+      if(f.type==="bank"){   /* 입금은 파일에 든 날짜를 통째로 바꾼다: 예전 키(입금확인·비고 포함)로 들어간 같은 입금이 남지 않게 */
+        const ds=new Set(f.rows.map(r=>r.d)),nk=new Set(f.rows.map(r=>r.k)),old=(await api().get(ref("sales/tx/bank"))).val()||{};
+        for(const[k,x]of Object.entries(old))if(x&&ds.has(x.d)&&!nk.has(k))up["sales/tx/bank/"+k]=null;}
       if(f.type==="pg"||f.type==="bank")for(const r of f.rows)up["sales/tx/"+f.type+"/"+r.k]={d:r.d,a:r.a};
       else if(f.type==="ship")for(const r of f.rows)up["sales/ship/"+r.k]={d:r.d,g:r.g,p:r.p,q:r.q};
       else if(f.type==="crm")for(const[d,g]of Object.entries(crmDays(f.rows)))up["ops/day/"+d]={t:fkObj(g.t),q:fkObj(g.q),c:fkObj(g.c),p:fkObj(g.p)};
@@ -15390,7 +15314,6 @@ async function save(){
 }
 /* 로그아웃하면 불러온 자료를 비운다 */
 new MutationObserver(()=>{if(document.body.classList.contains("auth-locked")){S=O=null;}else if(shown()&&page)render();}).observe(document.body,{attributes:true,attributeFilter:["class"]});
-window.__dash={detect,crmDays,callDays,fnv,toISO,unzip,sheetRows,pasteRows,load:()=>load(true)};
 go(page);
 })();
 </script>
