@@ -3101,6 +3101,35 @@ body{background:var(--bg);color:var(--ink);letter-spacing:-.011em}
 #vocApp .v-filters input.v-filter[data-date]:not(:placeholder-shown),#retApp .v-filters input.v-filter[data-date]:not(:placeholder-shown){background-color:var(--brand-soft)}
 :root[data-theme="dark"] #vocApp .v-title-row .v-btn:not(.primary),:root[data-theme="dark"] #retApp .v-title-row .v-btn:not(.primary){background:transparent;box-shadow:none}
 :root[data-theme="dark"] #vocApp .v-title-row .v-btn:not(.primary):hover,:root[data-theme="dark"] #retApp .v-title-row .v-btn:not(.primary):hover{background:rgba(255,255,255,.08)}
+
+/* ===== 2026-12-08 디자인 평가 2차 ===== */
+/* 고대비(강제 색) 모드: 그림자·테두리 색이 사라져도 키보드 위치가 보이게 */
+@media (forced-colors:active){
+  :focus-visible,.search-box:focus-within,#vocApp .v-search:focus-within,#homeApp .h-search:focus-within,.auth-field:focus-within,.f-label :focus,.v-in:focus{outline:2px solid Highlight!important;outline-offset:2px}
+  .chip,.v-btn,.v-table-wrap,.h-tile,.v-panel,.v-kpi,.v-pop,.v-modal{border:1px solid CanvasText!important}
+}
+/* 다크: 바탕-카드-올라온 요소가 단계로 보이게 (맥 그래파이트) */
+:root[data-theme="dark"]{
+  --bg:#1c1c1e;--surface:#2c2c2e;--surface-2:#242426;--danger:#ff6961;
+  --line:#48484a;--line-2:#3a3a3c;--line-hover:#545456;
+  --fill:rgba(118,118,128,.32);--fill-2:rgba(118,118,128,.22);
+  --hair:0 0 0 .5px rgba(255,255,255,.08);
+}
+:root[data-theme="dark"] .v-tab.on,:root[data-theme="dark"] #vocApp .v-tab.on,:root[data-theme="dark"] #vocApp .v-seg button.on{background:#636366;box-shadow:inset 0 0 0 1px rgba(255,255,255,.32)}
+/* 탭 묶음 모서리: 바깥 = 안쪽 8 + 여백 2 */
+.v-tabs,#vocApp .v-tabs{border-radius:10px}
+/* 대시보드: 홈 카드와 같은 면(테두리 없음·16px 모서리), 막대는 그라데이션 없이 한 색, 점선 안내선 없음 */
+#vocApp .v-dash .v-panel,#vocApp .v-dash .v-kpi{border:0!important;border-radius:16px;background:var(--surface);box-shadow:var(--hair)}
+#vocApp .v-dash .v-lg span::after{border-bottom:0}
+#vocApp .v-bar i,#vocApp .v-dash .v-bar i{background:var(--c1);box-shadow:none}
+#vocApp .v-dash .v-exp .v-bar i{background:var(--c1)}
+#vocApp .v-dash .v-eg-name b{color:var(--ink)}
+#vocApp .v-dash .v-eg>.v-bars{border-left:1px solid var(--line)}
+#vocApp .v-colm i{background:var(--c1)}
+#vocApp .v-dash .v-cost-lg i.ours,#vocApp .v-dash .v-cost .v-seg-bar i.ours{background:var(--danger)}
+#vocApp .v-dash .v-cost-lg i.other,#vocApp .v-dash .v-cost .v-seg-bar i.other{background:var(--c1)}
+/* 테마를 바꾸는 순간에는 색 전환 애니메이션을 끈다(모든 색이 한꺼번에 번지지 않게) */
+html.no-tr *,html.no-tr *::before,html.no-tr *::after{transition:none!important}
 </style>
 <script>/* 화면을 열 때 나중에 붙는 스타일(반품·CRM·홈·표 도구)보다 이 스타일이 늘 뒤에 오게 한다 */
 new MutationObserver(()=>{const s=document.getElementById("appleSkin");if(s&&s!==document.head.lastElementChild)document.head.appendChild(s);}).observe(document.head,{childList:true});
@@ -3335,7 +3364,7 @@ document.addEventListener("click",e=>{if(!B.classList.contains("side-peek")||e.t
       <div class="search-row">
         <div class="search-box">
         <span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></span>
-        <input id="search" aria-label="매뉴얼 및 FAQ 전체 검색" type="search" autocomplete="off" placeholder="매뉴얼·제품명·키워드 전체 검색 (단축키 /)">
+        <input id="search" aria-label="매뉴얼 및 FAQ 전체 검색" type="search" autocomplete="off" placeholder="매뉴얼·제품명·키워드 전체 검색 (Ctrl+F)">
         <span class="kb-hint" aria-hidden="true"><kbd>↓</kbd> 결과 선택</span>
         <button class="clear rip" id="clear" type="button" aria-label="검색어 지우기"><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
       </div>
@@ -6792,7 +6821,7 @@ function updateNetBanner(text,mode){
   const el=document.getElementById("netBanner"); if(!el) return;
   if(mode!=="err" || !FBX.user){ el.hidden=true; return; }
   const offline=/오프라인/.test(text);
-  el.innerHTML=`${IC_WARN}<span><b>${offline?"인터넷 연결이 끊겼습니다.":"서버와 동기화하지 못했습니다."}</b> ${offline?"수정한 내용은 이 기기에 보관했다가 연결되면 자동으로 올립니다.":"잠시 후 자동으로 다시 시도합니다. 계속되면 새로고침해 주세요."}</span>`;
+  el.innerHTML=`${IC_WARN}<span><b>${offline?"인터넷 연결이 끊겼습니다.":"서버와 동기화하지 못했습니다. 연결 상태를 확인한 뒤 다시 시도해 주세요."}</b> ${offline?"수정한 내용은 이 기기에 보관했다가 연결되면 자동으로 올립니다.":"잠시 후 자동으로 다시 시도합니다. 계속되면 새로고침해 주세요."}</span>`;
   el.classList.toggle("offline",offline); el.hidden=false;
 }
 function setAuthMsg(text,mode){ authMsg.textContent=text; authMsg.className="auth-msg"+(mode?" "+mode:""); }
@@ -7601,7 +7630,8 @@ loadProducts(); loadPhone(); ensureSyncIds(); render(); initEnhancements(); init
   let pref="light";try{pref=localStorage.getItem(KEY)||"light";}catch(e){}
   const apply=()=>{
     const dark=pref==="dark"||(pref==="system"&&mq&&mq.matches);
-    root.dataset.theme=dark?"dark":"light";
+    const next=dark?"dark":"light";
+    if(root.dataset.theme!==next){root.classList.add("no-tr");root.dataset.theme=next;void root.offsetHeight;requestAnimationFrame(()=>requestAnimationFrame(()=>root.classList.remove("no-tr")));}
     document.querySelectorAll("[data-theme-set]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.themeSet===pref)));
   };
   apply();
@@ -10370,25 +10400,25 @@ async function deletePhoto(id,pid){
   try{
     await FBX.api.update(vref(),{["items/"+id+"/photos/"+pid]:null,["items/"+id+"/trashedPhotos/"+pid]:{...p,deletedAt:Date.now(),deletedBy:who()},...noteHistory(id,`사진 삭제: ${p.name}`)});
     toast(`사진을 지웠습니다. ${KEEP_DAYS}일 안에 아래에서 복구할 수 있습니다.`);
-  }catch(e){toast("삭제하지 못했습니다.");}
+  }catch(e){toast("삭제하지 못했습니다. 연결 상태를 확인한 뒤 다시 시도해 주세요.");}
 }
 async function restorePhoto(id,pid){
   const it=getOpen(),p=it&&it.trashedPhotos&&it.trashedPhotos[pid];if(!p)return;
   const {deletedAt,deletedBy,...rest}=p;
   try{await FBX.api.update(vref(),{["items/"+id+"/trashedPhotos/"+pid]:null,["items/"+id+"/photos/"+pid]:rest,...noteHistory(id,`사진 복구: ${p.name}`)});toast("사진을 복구했습니다.");}
-  catch(e){toast("복구하지 못했습니다.");}
+  catch(e){toast("복구하지 못했습니다. 연결 상태를 확인한 뒤 다시 시도해 주세요.");}
 }
 async function purgePhoto(id,pid){
   const it=getOpen(),p=it&&it.trashedPhotos&&it.trashedPhotos[pid];if(!p)return;
-  if(!(await uiConfirm(`${p.name}을(를) 완전히 삭제할까요?\n되돌릴 수 없습니다.`,{ok:"완전 삭제",danger:true})))return;
+  if(!(await uiConfirm(`${p.name}을(를) 영구 삭제할까요?\n되돌릴 수 없습니다.`,{ok:"영구 삭제",danger:true})))return;
   try{await FBX.api.update(vref(),{["images/"+pid]:null,["thumbs/"+pid]:null,["items/"+id+"/trashedPhotos/"+pid]:null,...noteHistory(id,`사진 완전 삭제: ${p.name}`)});thumbCache.delete(pid);imageCache.delete(pid);toast("사진을 완전히 삭제했습니다.");}
-  catch(e){toast("삭제하지 못했습니다.");}
+  catch(e){toast("삭제하지 못했습니다. 연결 상태를 확인한 뒤 다시 시도해 주세요.");}
 }
 function photoIds(it){return [...Object.keys(it.photos||{}),...Object.keys(it.trashedPhotos||{})];}
 async function restoreItem(id){
   const t=trash[id];if(!t)return;
   try{await FBX.api.update(vref(),{["items/"+id]:t.item,["trash/"+id]:null,...noteHistory(id,"휴지통에서 복구")});toast(`${t.item.code}을(를) 복구했습니다.`);}
-  catch(e){console.error(e);toast("복구하지 못했습니다.");}
+  catch(e){console.error(e);toast("복구하지 못했습니다. 연결 상태를 확인한 뒤 다시 시도해 주세요.");}
 }
 function purgePatch(id,item){
   const up={["trash/"+id]:null,["history/"+id]:null,["comments/"+id]:null};
@@ -10397,9 +10427,9 @@ function purgePatch(id,item){
 }
 async function purgeItem(id){
   const t=trash[id];if(!t)return;
-  if(!(await uiConfirm(`${t.item.code}을(를) 완전히 삭제할까요?\n사진과 이력도 함께 지워지며 되돌릴 수 없습니다.`,{ok:"완전 삭제",danger:true}))||!trash[id])return;
+  if(!(await uiConfirm(`${t.item.code}을(를) 영구 삭제할까요?\n사진과 이력도 함께 지워지며 되돌릴 수 없습니다.`,{ok:"영구 삭제",danger:true}))||!trash[id])return;
   try{await FBX.api.update(vref(),purgePatch(id,t.item));toast(`${t.item.code}을(를) 완전히 삭제했습니다.`);releaseNumbers([{id,no:t.item.no}]);}
-  catch(e){toast("삭제하지 못했습니다.");}
+  catch(e){toast("삭제하지 못했습니다. 연결 상태를 확인한 뒤 다시 시도해 주세요.");}
 }
 /* 완전 삭제한 VOC가 마지막 번호였다면 채번을 되돌려 다음 VOC가 그 번호를 다시 쓰게 한다.
    그 사이 다른 사람이 새 번호를 받았으면(카운터가 알던 최대 번호보다 크면) 건드리지 않는다. */
@@ -10432,7 +10462,7 @@ async function deleteItem(id){
   const row={};for(const[k,v]of Object.entries(it))if(k[0]!=="_"&&k!=="id"){const c=clean(v);if(c!==null)row[k]=c;}
   const up={["items/"+id]:null,["trash/"+id]:{item:row,deletedAt:Date.now(),deletedBy:who()},...noteHistory(id,"휴지통으로 이동")};
   clearTimeout(timers[id]);delete pending[id];delete conflicts[id];delete base[id];
-  try{await FBX.api.update(vref(),up);toast(`${it.code}을(를) 휴지통으로 옮겼습니다.`);go(backView());}catch(e){toast("삭제하지 못했습니다.");}
+  try{await FBX.api.update(vref(),up);toast(`${it.code}을(를) 휴지통으로 옮겼습니다.`);go(backView());}catch(e){toast("삭제하지 못했습니다. 연결 상태를 확인한 뒤 다시 시도해 주세요.");}
 }
 
 /* ---------- 공통 ---------- */
@@ -10659,11 +10689,11 @@ async function saveView(){
   const filter={};for(const[k,v]of Object.entries(S.filter))if(v&&k!=="q")filter[k]=v;
   const id="w"+uid();
   try{await FBX.api.set(vref(viewsPath(id)),{name,filter,sort:S.sort,by:who(),at:FBX.api.serverTimestamp()});S.viewId=id;toast(`"${name}" 보기를 저장했습니다.`);}
-  catch(e){console.error(e);toast("저장하지 못했습니다.");}
+  catch(e){console.error(e);toast("저장하지 못했습니다. 연결 상태를 확인한 뒤 다시 시도해 주세요.");}
 }
 async function deleteView(id){
   const v=savedViews[id];if(!v||!(await uiConfirm(`"${v.name}" 보기를 삭제할까요?`,{ok:"삭제",danger:true})))return;
-  try{await FBX.api.set(vref(viewsPath(id)),null);if(S.viewId===id)S.viewId="";toast("보기를 삭제했습니다.");}catch(e){toast("삭제하지 못했습니다.");}
+  try{await FBX.api.set(vref(viewsPath(id)),null);if(S.viewId===id)S.viewId="";toast("보기를 삭제했습니다.");}catch(e){toast("삭제하지 못했습니다. 연결 상태를 확인한 뒤 다시 시도해 주세요.");}
 }
 function setMe(anchor){
   if(!options.assignees.length){toast("옵션 관리에서 담당자 이름을 먼저 입력해주세요.");return;}
@@ -10704,7 +10734,7 @@ async function addComment(){
 }
 async function deleteComment(cid){
   if(!(await uiConfirm("이 댓글을 삭제할까요?",{ok:"삭제",danger:true})))return;
-  try{await FBX.api.set(vref("comments/"+S.openId+"/"+cid),null);}catch(e){toast("삭제하지 못했습니다.");}
+  try{await FBX.api.set(vref("comments/"+S.openId+"/"+cid),null);}catch(e){toast("삭제하지 못했습니다. 연결 상태를 확인한 뒤 다시 시도해 주세요.");}
 }
 function clearOpenSubs(){if(subClean)subClean();subClean=null;subFor=null;histOpen=[];viewers=[];commentsOpen=[];}
 /* 열린 VOC의 이력과 함께 보는 사람만 구독한다. */
@@ -11153,7 +11183,7 @@ async function saveOptions(){
   if(!cats.length||!channels.length||!products.length){toast("클레임 유형, 판매채널, 상품목록은 비워둘 수 없습니다.");return;}
   /* 장기 미처리 기준은 화면에서 뺐다(처리완료 건만 등록). 저장된 값은 그대로 둔다. */
   try{await FBX.api.set(vref("options"),{cats,faults,channels,products,assignees:lines("vOptAssignees"),resolutions:lines("vOptResolutions"),agedDays:agedDays()});toast("옵션을 저장했습니다.");}
-  catch(e){console.error(e);toast("저장하지 못했습니다. 권한을 확인해주세요.");}
+  catch(e){console.error(e);toast("저장하지 못했습니다. 권한을 확인해 주세요.");}
 }
 
 /* ---------- 엑셀 양식·일괄등록 ---------- */
@@ -11680,7 +11710,7 @@ document.getElementById("vocTemplateBtn").addEventListener("click",async e=>{
   if(!fb()){toast("서버에 연결되는 중입니다. 잠시 후 다시 눌러주세요.");return;}
   const btn=e.currentTarget;btn.disabled=true;
   try{applyOptions((await FBX.api.get(vref("options"))).val());await downloadTemplate();}
-  catch(err){console.error(err);toast("양식을 만들지 못했습니다. 연결을 확인해주세요.");}
+  catch(err){console.error(err);toast("양식을 만들지 못했습니다. 연결을 확인해 주세요.");}
   btn.disabled=false;
 });
 })();
@@ -11905,7 +11935,7 @@ const rref=p=>FBX.api.ref(FBX.db,FIREBASE_ROOT+"/returns"+(p?"/"+p:""));
 const NAMES=window.WB_NAMES={webiom1:"기하나",webiom2:"김한결",webiom3:"전지원"};
 const who=()=>{if(NAMES[FBX.loginId])return NAMES[FBX.loginId];let n="";try{n=localStorage.getItem("voc_me_v1")||"";}catch(e){}return n||FBX.loginId||"사용자";};
 const toast=m=>showToast(m);
-const saveFail=e=>{console.error(e);toast("저장하지 못했습니다. 연결과 권한을 확인해주세요.");};
+const saveFail=e=>{console.error(e);toast("저장하지 못했습니다. 연결과 권한을 확인해 주세요.");};
 const fmtTs=t=>{if(!t)return "";const d=new Date(t);return `${d.getFullYear()}.${pad(d.getMonth()+1)}.${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;};
 const ageOf=date=>Math.floor((new Date(todayIso()+"T00:00:00")-new Date(date+"T00:00:00"))/DAY);
 
@@ -12590,11 +12620,11 @@ function body(full){
     const voc=g.voc.length?`<button type="button" class="v-pill t-purple r-voc" data-act="voc" data-v="${esc(g.voc[0].id)}" title="같은 주문번호 VOC ${esc(g.voc.map(x=>x.code).join(", "))} 열기">VOC${g.voc.length>1?" "+g.voc.length:""}</button>`:"";
     return [g.key,`<tr class="r-row${S.sel.has(g.key)?" sel":""}${S.copy&&S.copy.key===g.key?" r-src":""}${PM.has(g.key)?`" style="--pc:${peerColor(PM.get(g.key).keys().next().value)}`:""}" data-row="${k}" data-seen="${esc(sig(g))}">
     <td class="sticky c1 v-pick"><input type="checkbox" data-sel="${k}" aria-label="${esc(fmtDate(g.date)+" "+g.no+"번")} 선택"${S.sel.has(g.key)?" checked":""}></td>
-    <td class="r-fit"><span title="${fmtDate(g.date)}${g.done?"":` · 반품일부터 ${g.age}일 지남`}"${!g.done&&g.age>AGED?' class="r-late"':""}>${fmtDate(g.date).slice(2)}</span></td>
+    <td class="r-fit"><span title="${fmtDate(g.date)}${g.done?"":` · 반품일부터 ${g.age}일 지남`}"${!g.done&&g.age>AGED?' class="r-late"':""}>${fmtDate(g.date).slice(2)}${!g.done&&g.age>AGED?`<span class="sr-only">, ${g.age}일 지남</span>`:""}</span></td>
     <td class="r-sel r-box" data-act="box-edit" tabindex="0" data-v="${k}" title="${esc(g.seller)} · 눌러서 판매처·주문번호·송장 수정">${g.seller?(([m,...s])=>`<b>${esc(m)}</b>${s.length?`<small>${esc(s.join(" "))}</small>`:""}`)(g.seller.split("_")):""}</td>
     <td class="r-fit r-cust r-ed" data-act="ed-cust" tabindex="0" data-v="${k}" title="${esc(many(g,"customer").join(", "))} · 눌러서 수정">${esc(many(g,"customer").join(", "))}${histChip(g)}${voc?`<div class="r-tags">${voc}</div>`:""}</td>
-    <td class="r-fit r-prod">${g.lines.map(l=>`<div class="r-ed" data-act="ed-prod" tabindex="0" data-v="${k}" data-id="${esc(l.id)}" title="${esc(l.product)} · 눌러서 수정">${esc(l.product)}</div>`).join("")}</td>
-    <td class="r-fit r-qty">${g.lines.map(l=>`<div class="r-ed" data-act="ed-qty" tabindex="0" data-v="${k}" data-id="${esc(l.id)}" title="눌러서 수량 수정">${l.qty||""}</div>`).join("")}</td>
+    <td class="r-fit r-prod">${g.lines.map(l=>`<div class="r-ed" role="button" data-act="ed-prod" tabindex="0" data-v="${k}" data-id="${esc(l.id)}" title="${esc(l.product)} · 눌러서 수정">${esc(l.product)}</div>`).join("")}</td>
+    <td class="r-fit r-qty">${g.lines.map(l=>`<div class="r-ed" role="button" data-act="ed-qty" tabindex="0" data-v="${k}" data-id="${esc(l.id)}" title="눌러서 수량 수정">${l.qty||""}</div>`).join("")}</td>
     <td class="r-memo${g.memo.length?" on":""}" data-act="memo" tabindex="0" data-v="${k}" title="눌러서 반품메모 수정">${esc(memo)}${(ml=>ml?`<span class="r-memoby" title="${esc(by(ml.memoBy,ml.memoAt))} 수정">수정 · ${esc(ml.memoBy||"")}</span>`:"")(g.lines.find(l=>l.memoAt))}</td>
     <td class="r-ord r-box" data-act="box-edit" tabindex="0" data-v="${k}" title="빈 곳을 눌러 수정 · 번호를 누르면 복사">${many(g,"orderNo").map(cp).join("")}</td>
     <td class="r-fit r-trk r-box" data-act="box-edit" tabindex="0" data-v="${k}">${many(g,"retTrack").map(v=>track(g,v)).join("")}${many(g,"orgTrack").map(v=>`<div class="r-org" title="원송장"><span>원</span>${cp(v)}</div>`).join("")}</td>
@@ -13190,7 +13220,7 @@ async function extract(){
   const targets=list.map(toT);
   const row={name:name.trim(),seg:`${s.grp} · ${s.name}`,ref:S.ref,extractedAt:todayIso(),sentAt:todayIso(),count:targets.length,targets,phones:targets.map(t=>t.p),createdAt:F.api.serverTimestamp(),createdBy:who()};
   try{const id="l"+uid();await F.api.set(cref("lists/"+id),row);toast(`CRM '${row.name}' ${num(targets.length)}명을 저장했습니다.`);closeSeg();openDetail(id);}
-  catch(e){console.error(e);toast("저장하지 못했습니다. 서버 권한을 확인해주세요.");}
+  catch(e){console.error(e);toast("저장하지 못했습니다. 서버 권한을 확인해 주세요.");}
 }
 /* 파일 불러오기: CRM 상담이력 zip(안에 xlsx), xlsx, csv를 첫 시트 표로 읽는다. 날짜 칸은 YYYY-MM-DD HH:MM으로 바꿔 둔다. */
 const XLSX_CDN="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js";
@@ -13264,12 +13294,12 @@ async function saveConv(){
   const F=fb(),r=detConv;if(!F||!detId||!r)return;
   try{await F.api.update(cref("lists/"+detId),{sentAt:r.since||null,convRaw:r.raw.trim()?r.raw.slice(0,200000):null,conv:{file:r.file||null,buyers:r.buyers,orders:r.orders,revenue:r.revenue,byProd:Object.keys(r.byProd).length?r.byProd:null,phones:r.buyerPhones.length?r.buyerPhones:null,amt:r.buyerPhones.length?r.amt:null,at:todayIso(),by:who()}});
     toast("전환 통계를 저장했습니다.");detConv=null;drawDetail();}
-  catch(e){console.error(e);toast("저장하지 못했습니다.");}
+  catch(e){console.error(e);toast("저장하지 못했습니다. 연결 상태를 확인한 뒤 다시 시도해 주세요.");}
 }
 async function delList(){
   const l=lists[detId];if(!l)return;
-  if(!(await uiConfirm(`CRM '${l.name}'(${num(l.count)}명)을 삭제할까요?\n발송 대상과 전환 통계가 함께 지워지고 되돌릴 수 없습니다.`,{ok:"삭제"})))return;
-  try{await FBX.api.remove(cref("lists/"+detId));toast("삭제했습니다.");closeDetail();}catch(e){console.error(e);toast("삭제하지 못했습니다.");}
+  if(!(await uiConfirm(`CRM '${l.name}'(${num(l.count)}명)을 삭제할까요?\n발송 대상과 전환 통계가 함께 지워지고 되돌릴 수 없습니다.`,{ok:"영구 삭제",danger:true})))return;
+  try{await FBX.api.remove(cref("lists/"+detId));toast("삭제했습니다.");closeDetail();}catch(e){console.error(e);toast("삭제하지 못했습니다. 연결 상태를 확인한 뒤 다시 시도해 주세요.");}
 }
 
 /* ---------- 템플릿 관리 ---------- */
@@ -13288,12 +13318,12 @@ async function editTpl(k){
   const name=await uiPrompt("템플릿 이름",{value:x.name||"",max:60});if(name==null||!name.trim())return;
   const text=await uiPrompt("템플릿 문구",{value:x.text||"",max:2000});if(text==null||!text.trim())return;
   const F=fb();if(!F)return;
-  try{await F.api.set(cref("templates/"+(k||"t"+uid())),{name:name.trim(),text:text.trim(),updatedAt:F.api.serverTimestamp(),updatedBy:who()});toast(k?"템플릿을 수정했습니다.":"템플릿을 추가했습니다.");}catch(e){console.error(e);toast("저장하지 못했습니다.");}
+  try{await F.api.set(cref("templates/"+(k||"t"+uid())),{name:name.trim(),text:text.trim(),updatedAt:F.api.serverTimestamp(),updatedBy:who()});toast(k?"템플릿을 수정했습니다.":"템플릿을 추가했습니다.");}catch(e){console.error(e);toast("저장하지 못했습니다. 연결 상태를 확인한 뒤 다시 시도해 주세요.");}
 }
 async function delTpl(k){
   const x=tpls[k];if(!x)return;
-  if(!(await uiConfirm(`템플릿 '${x.name}'을(를) 삭제할까요?`,{ok:"삭제"})))return;
-  try{await FBX.api.remove(cref("templates/"+k));}catch(e){console.error(e);toast("삭제하지 못했습니다.");}
+  if(!(await uiConfirm(`템플릿 '${x.name}'을(를) 삭제할까요?`,{ok:"삭제",danger:true})))return;
+  try{await FBX.api.remove(cref("templates/"+k));}catch(e){console.error(e);toast("삭제하지 못했습니다. 연결 상태를 확인한 뒤 다시 시도해 주세요.");}
 }
 
 let cDownOn=null;
@@ -14088,7 +14118,7 @@ function draw(){
   <section class="h-hero">
     <div class="h-date">${now.getFullYear()}년 ${now.getMonth()+1}월 ${now.getDate()}일 ${wd}요일</div>
     <h1 class="h-hello">${name?`${esc(name)}님, `:""}오늘도 좋은 하루예요</h1>
-    <div class="h-sbox"><form class="h-search" id="hSearch" role="search">${ic("search")}<input id="hQ" type="search" placeholder="FAQ·반품·VOC 통합 검색 — 고객명, 주문번호, 키워드" aria-label="통합 검색" autocomplete="off"><span class="h-kbd"><kbd>Ctrl</kbd><kbd>K</kbd></span><button type="submit" class="v-btn primary">검색</button></form><div class="cp-res h-res" id="hRes" hidden></div></div>
+    <div class="h-sbox"><form class="h-search" id="hSearch" role="search">${ic("search")}<input id="hQ" type="search" placeholder="FAQ·반품·VOC 통합 검색 — 고객명, 주문번호, 키워드" aria-label="통합 검색" autocomplete="off"><span class="h-kbd"><kbd>Ctrl</kbd><kbd>F</kbd></span><button type="submit" class="v-btn primary">검색</button></form><div class="cp-res h-res" id="hRes" hidden></div></div>
   </section>
   <section class="h-bento" aria-label="오늘 할 일">
     ${todoTile}
@@ -14264,6 +14294,8 @@ window.addEventListener("keydown",e=>{
   if((e.ctrlKey||e.metaKey)&&!e.altKey&&!e.shiftKey&&e.code==="KeyF"&&!document.querySelector(".ui-dlg-wrap,#rPaste,.v-modal-wrap")){
     const s=cp.hidden?["wizSearch","catSearch","poSearch","rSearch","vBoardSearch","vSearch","hQ","search","xtMemoQ","xtSnipQ"].map(id=>document.getElementById(id)).find(x=>x&&(x.checkVisibility?x.checkVisibility({checkVisibilityCSS:true}):x.getClientRects().length)):cpQ;
     if(s){e.preventDefault();e.stopImmediatePropagation();s.focus();s.select();return;}
+    /* 검색창이 없는 화면(대시보드 등)에서도 Ctrl+F = 통합 검색 창 */
+    e.preventDefault();e.stopImmediatePropagation();openCp();return;
   }
   if(cp.hidden)return;
   if(e.key==="Escape"){e.preventDefault();e.stopImmediatePropagation();closeCp();cpLast?.focus?.();}
