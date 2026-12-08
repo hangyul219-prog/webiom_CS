@@ -3183,6 +3183,34 @@ html:root .covr-go .ic-svg{width:16px;height:16px}
 :root[data-theme="dark"] .covr-card{box-shadow:0 0 0 .5px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,255,255,.07)}
 @media (prefers-reduced-motion:reduce){html:root .covr-card{transition:none}html:root .covr-card:hover{transform:none}}
 
+/* ===== 시안(html.faq-acc): FAQ = 짧은 줄 목록을 3칸으로(위→아래 순), 질문을 누르면 답변 카드가 아래로 열리고, 답변을 누르면 복사 ===== */
+html.faq-acc #list .grid{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;grid-auto-flow:column;grid-template-rows:repeat(var(--rows3,1),auto);column-gap:28px!important;row-gap:0!important;padding:6px 20px!important;border-radius:16px;background:var(--surface);box-shadow:0 0 0 .5px rgba(0,0,0,.09),0 1px 2px rgba(0,0,0,.04),inset 0 1px 0 #fff}
+@media (max-width:1279px){html.faq-acc #list .grid{grid-template-columns:repeat(2,minmax(0,1fr))!important;grid-template-rows:repeat(var(--rows2,1),auto)}}
+@media (max-width:1000px){html.faq-acc #list .grid{grid-template-columns:1fr!important;grid-auto-flow:row;grid-template-rows:none}}
+html.faq-acc #list .faq{position:relative;display:block!important;margin:0!important;border:0!important;border-bottom:1px solid var(--line-2)!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;animation:none!important}
+html.faq-acc #list .faq.acc-open{z-index:30}
+html.faq-acc #list .faq .q{display:flex!important;align-items:center;gap:10px;width:100%;min-height:46px;padding:10px 2px!important;border:0!important;background:transparent!important;box-shadow:none!important;text-align:left}
+html.faq-acc #list .faq .q .mark,html.faq-acc #list .faq .quick-copy,html.faq-acc #list .faq .q .t2{display:none!important}
+html.faq-acc #list .faq .q .txt{flex:1;min-width:0}
+html.faq-acc #list .faq .q .t1{font-size:15px!important;font-weight:600!important;line-height:1.4;color:var(--ink);white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important}
+html.faq-acc #list .faq .q .arrow{position:static!important;top:auto!important;right:auto!important;flex:none;display:grid;place-items:center;width:22px;height:22px;color:var(--muted);transform:rotate(90deg);transition:transform .2s ease-out}
+html.faq-acc #list .faq.acc-open .q .arrow{transform:rotate(-90deg);color:var(--brand)}
+html.faq-acc #list .faq .q:hover .t1,html.faq-acc #list .faq.acc-open .q .t1{color:var(--brand)}
+html.faq-acc #list .faq-a{display:none;position:absolute;top:calc(100% + 4px);left:-12px;width:min(560px,calc(100vw - 340px));max-height:min(60vh,520px);overflow:auto;padding:14px;border-radius:14px;background:var(--surface);box-shadow:0 0 0 .5px rgba(0,0,0,.12),0 12px 32px rgba(0,0,0,.16)}
+html.faq-acc #list .faq-a.flip{left:auto;right:-12px}
+html.faq-acc #list .faq.acc-open .faq-a{display:block;animation:mFade .16s ease-out both}
+html.faq-acc #list .faq-ans{position:relative;max-width:none!important;width:auto!important;padding:14px 16px;border-radius:10px;background:var(--fill-2,var(--line-2));color:var(--ink);font-size:15px;line-height:1.7;cursor:copy;transition:background .15s}
+html.faq-acc #list .faq-ans:hover{background:var(--line-2)}
+html.faq-acc #list .faq-ans.copied{animation:faqCopied 1.1s ease-out}
+@keyframes faqCopied{0%{box-shadow:0 0 0 2px var(--brand)}100%{box-shadow:0 0 0 2px transparent}}
+html.faq-acc #list .faq-a .note{margin-top:10px}
+html.faq-acc #list .faq-a-foot{display:flex;align-items:center;justify-content:space-between;margin-top:10px;font-size:13px;color:var(--muted)}
+html.faq-acc #list .faq-more{border:0;background:transparent;color:var(--brand);font-size:13px;font-weight:600;cursor:pointer;padding:4px 0}
+html.faq-acc #list .faq-more:hover{text-decoration:underline}
+:root[data-theme="dark"].faq-acc #list .grid{box-shadow:0 0 0 .5px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,255,255,.07)}
+:root[data-theme="dark"].faq-acc #list .faq-a{box-shadow:0 0 0 .5px rgba(255,255,255,.1),0 12px 32px rgba(0,0,0,.5)}
+@media (prefers-reduced-motion:reduce){html.faq-acc #list .faq .q .arrow{transition:none}html.faq-acc #list .faq.acc-open .faq-a,html.faq-acc #list .faq-ans.copied{animation:none}}
+
 /* FAQ 사이드바 분류에는 숫자를 보이지 않음 */
 .side :is(.cat,.cat-group-btn) .n{display:none!important}
 
@@ -3586,7 +3614,7 @@ document.addEventListener("click",e=>{if(!B.classList.contains("side-peek")||e.t
         <textarea id="fNote" rows="2"></textarea>
       </label>
 
-      <label class="f-check">
+      <label class="f-check" hidden>
         <input id="fReplace" type="checkbox">
         <span>OO 치환 필요 (문구에 “OO”가 있으면 자동으로 체크돼요)</span>
       </label>
@@ -4021,7 +4049,7 @@ const IC_CHECK = `<svg class="ic-svg ic-check" ${SVG_ATTR}><path d="m5 12.5 4.5 
 const IC_STAR = `<svg class="ic-svg" ${SVG_ATTR}><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9Z"/></svg>`;
 const IC_CLOCK = `<svg class="ic-svg" ${SVG_ATTR}><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>`;
 const IC_WARN = `<svg class="ic-svg" ${SVG_ATTR}><path d="M10.3 4.2 2.6 17.5A2 2 0 0 0 4.3 20.5h15.4a2 2 0 0 0 1.7-3L13.7 4.2a2 2 0 0 0-3.4 0Z"/><path d="M12 9.5v4M12 17h.01"/></svg>`;
-const OO_BADGE = '<span class="badge-oo" title="OO 치환 필요 · 복사할 때 제품명을 넣어요" aria-label="OO 치환 필요">OO</span>';
+const OO_BADGE = "";   /* OO 치환 기능은 없앴다(2026-12-08): 답변을 그대로 복사한다 */
 const PIN_MARK = `<span class="pin-mark" title="즐겨찾기" aria-label="즐겨찾기">${IC_STAR}</span>`;
 const PIN_KEY = "webiom_faq_pins_v1", RECENT_KEY = "webiom_faq_recent_v1", CAT_GROUP_KEY = "webiom_cat_groups_v1";
 function readIds(key){ try{ const v = JSON.parse(localStorage.getItem(key) || "[]"); return Array.isArray(v) ? v.filter(x => typeof x === "string") : []; }catch(e){ return []; } }
@@ -4071,7 +4099,7 @@ function faqCardHtml(item, q, d, withId){
             </article>`;
 }
 function quickBlockHtml(){
-  const pins = itemsByIds([...pinSet]);
+  const pins = faqSorted(itemsByIds([...pinSet]));
   const recent = [];   /* 최근 본 항목 칸은 쓰지 않는다(즐겨찾기만 보인다) */
   if(!pins.length && !recent.length) return "";
   const sec = (cls, icon, title, arr, extra) => arr.length ? `
@@ -4087,8 +4115,14 @@ function refreshQuickBlock(){
   listEl.classList.add("typing");
   listEl.innerHTML = homeHtml();
 }
+/* 목록 순서: 제목 첫 글자가 숫자 → 영어 → 한글 → 그 밖 순, 같은 무리 안에서는 오름차순(숫자는 크기대로) */
+function faqSortRank(t){ const c = String(t||"").trim().charAt(0); return /[0-9]/.test(c) ? 0 : /[A-Za-z]/.test(c) ? 1 : /[가-힣ㄱ-ㆎ]/.test(c) ? 2 : 3; }
+function faqSorted(arr){
+  return arr.slice().sort((a,b) => { const ta = qLines(a).title, tb = qLines(b).title; return (faqSortRank(ta) - faqSortRank(tb)) || ta.localeCompare(tb, "ko", {numeric:true, sensitivity:"base"}); });
+}
 function staticSection(cat, arr, q, withHead){
   let n = 0;
+  arr = faqSorted(arr);
   return `
     <section class="cat-block open static" data-cat="${esc(cat)}">
       ${withHead ? `<div class="sec-head"><h2>${esc(cat)}</h2><span class="n">${arr.length}</span></div>` : ""}
@@ -4099,7 +4133,9 @@ function staticSection(cat, arr, q, withHead){
 }
 function homeHtml(){
   const quick = quickBlockHtml();
-  const tip = quick ? "" : `<div class="home-tip">${IC_STAR}<span>자주 쓰는 답변은 상세 화면의 <b>☆ 즐겨찾기</b>로 여기에 모아두세요. 카드 오른쪽 <b>복사 버튼</b>을 누르면 팝업 없이 바로 복사됩니다.</span></div>`;
+  const tip = quick ? "" : faqAccordion()
+    ? `<div class="home-tip">${IC_STAR}<span>질문을 누르면 답변이 펼쳐지고, <b>답변을 누르면 바로 복사</b>됩니다. 자주 쓰는 답변은 <b>상세 · 수정</b>에서 ☆ 즐겨찾기로 모아두세요.</span></div>`
+    : `<div class="home-tip">${IC_STAR}<span>자주 쓰는 답변은 상세 화면의 <b>☆ 즐겨찾기</b>로 여기에 모아두세요. 카드 오른쪽 <b>복사 버튼</b>을 누르면 팝업 없이 바로 복사됩니다.</span></div>`;
   /* '자주 찾는 문의' 묶음은 홈에서 뺐다. 같은 키워드는 검색 마법사와 '결과 없음' 화면의 추천 검색어에서 그대로 쓴다. */
   const manual = FAQ_DATA.filter(i => i.category === "매뉴얼");
   return quick + tip
@@ -4108,7 +4144,6 @@ function homeHtml(){
 function quickCopy(idx, btn){
   const item = FAQ_DATA[idx]; if(!item) return;
   rememberRecent(item);
-  if(/OO/.test(item.answer)){ openReplaceModal(item, null, false); return; }
   copyText(copyAnswer(item), null).then(ok => {
     if(!ok) return;
     if(typeof noteFaqCopy==="function") noteFaqCopy(item);
@@ -4684,11 +4719,60 @@ listEl.addEventListener("click", e => {
     nowOpen ? openCats.add(cat) : openCats.delete(cat);
     return;
   }
+  const ansCopy = e.target.closest("[data-faq-copy]");
+  if(ansCopy){
+    if(String(getSelection()).trim()) return;   /* 글자를 드래그해 고른 중이면 그 부분만 복사되게 둔다 */
+    faqCopyFromList(Number(ansCopy.closest(".faq").dataset.index), ansCopy); return;
+  }
+  const more = e.target.closest("[data-faq-more]");
+  if(more){ openFaqDetail(Number(more.closest(".faq").dataset.index), lastHl || searchEl.value.trim()); return; }
   const qBtn = e.target.closest(".faq .q");
   if(!qBtn) return;
   const faq = qBtn.closest(".faq");
+  if(faqAccordion()){ toggleFaqRow(faq); return; }
   openFaqDetail(Number(faq.dataset.index), lastHl || searchEl.value.trim());
 });
+/* 시안(html.faq-acc): 질문을 누르면 그 자리에서 답변이 펼쳐지고, 답변을 누르면 바로 복사된다 */
+function faqAccordion(){ return document.documentElement.classList.contains("faq-acc"); }
+function toggleFaqRow(faq){
+  const item = FAQ_DATA[Number(faq.dataset.index)]; if(!item) return;
+  const q = faq.querySelector(".q"), open = !faq.classList.contains("acc-open");
+  let a = faq.querySelector(".faq-a");
+  if(open && !a){
+    const what = item.category === "매뉴얼" ? "내용" : "답변";
+    a = document.createElement("div"); a.className = "faq-a";
+    a.innerHTML = `<div class="faq-ans answer" role="button" tabindex="0" data-faq-copy title="눌러서 ${what} 복사" aria-label="${esc(qLines(item).title)} ${what} 복사">${formatAnswer(item.answer, lastHl || searchEl.value.trim())}</div>`
+      + (item.internal_note ? `<div class="note"><b>내부 메모 · 복사 제외</b>${esc(item.internal_note)}</div>` : "")
+      + `<div class="faq-a-foot"><span>${what}을 누르면 복사돼요</span><button class="faq-more" type="button" data-faq-more>상세 · 수정</button></div>`;
+    faq.appendChild(a);
+  }
+  if(open) listEl.querySelectorAll(".faq.acc-open").forEach(f => { if(f !== faq){ f.classList.remove("acc-open"); f.querySelector(".q").setAttribute("aria-expanded","false"); } });
+  faq.classList.toggle("acc-open", open);
+  q.setAttribute("aria-expanded", String(open));
+  if(open){
+    rememberRecent(item);
+    a.classList.remove("flip");
+    const r = a.getBoundingClientRect(), g = faq.closest(".grid")?.getBoundingClientRect();
+    if(g && r.right > g.right + 12) a.classList.add("flip");
+  }
+}
+function closeFaqRows(){ listEl.querySelectorAll(".faq.acc-open").forEach(f => { f.classList.remove("acc-open"); f.querySelector(".q").setAttribute("aria-expanded","false"); }); }
+document.addEventListener("pointerdown", e => { if(faqAccordion() && !(e.target.closest && e.target.closest("#list .faq.acc-open"))) closeFaqRows(); });
+document.addEventListener("keydown", e => { if(e.key === "Escape" && faqAccordion() && listEl.querySelector(".faq.acc-open")){ const f = listEl.querySelector(".faq.acc-open"); closeFaqRows(); f.querySelector(".q").focus(); } });
+/* 3칸·2칸 목록은 위에서 아래로 읽히게: 칸마다 줄 수를 정해 준다 */
+new MutationObserver(() => {
+  listEl.querySelectorAll(".grid").forEach(g => { const n = g.querySelectorAll(":scope > .faq").length; g.style.setProperty("--rows3", Math.max(1, Math.ceil(n/3))); g.style.setProperty("--rows2", Math.max(1, Math.ceil(n/2))); });
+}).observe(listEl, {childList:true, subtree:false});
+function faqCopyFromList(idx, el){
+  const item = FAQ_DATA[idx]; if(!item) return;
+  copyText(copyAnswer(item), null).then(ok => {
+    if(!ok) return;
+    if(typeof noteFaqCopy==="function") noteFaqCopy(item);
+    el.classList.remove("copied"); void el.offsetWidth; el.classList.add("copied");
+    setTimeout(() => el.classList.remove("copied"), 1100);
+    showToast(`“${qLines(item).title}” ${item.category === "매뉴얼" ? "내용" : "답변"}을 복사했습니다.`);
+  });
+}
 
 /* 카드 위 스포트라이트 */
 listEl.addEventListener("pointermove", e => {
@@ -4802,7 +4886,7 @@ function openKeyword(label,term){
       <button class="kw-q rip" type="button" aria-haspopup="dialog">
         <span class="mark">${item.category === "매뉴얼" ? "M" : "Q"}</span>
         <span class="txt">
-          <span class="t1">${item.needs_replace?'<span class="badge-oo" title="OO 치환 필요 · 복사할 때 제품명을 넣어요" aria-label="OO 치환 필요">OO</span>':""}${highlight(title,term)}</span>
+          <span class="t1">${highlight(title,term)}</span>
           <span class="t2">${esc(item.category)}${sub?" · "+esc(sub):""}</span>
         </span>
         <span class="arrow" aria-hidden="true"><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></span>
@@ -5164,7 +5248,6 @@ function matchText(text,q){
 /* --- OO 치환 복사 --- */
 let replacePending=null;
 function doCopyAnswer(item,btn,withQ){
-  if(/OO/.test(item.answer)){openReplaceModal(item,btn,withQ);return;}
   const ans=copyAnswer(item);
   const text=withQ?((item.category==="매뉴얼"?"":"Q. ")+item.question+"\n\n"+ans):ans;
   copyText(text,btn).then(ok=>{if(ok&&typeof noteFaqCopy==="function")noteFaqCopy(item);});
@@ -5570,7 +5653,8 @@ function renderCatList(){
     catList.innerHTML = `<div class="covr">` + cats.map(c => {
       const items = PROD.filter(p => p.cat === c);
       const pics = items.map(cardThumbSrc).filter(Boolean).slice(0,4);
-      return `<button class="covr-card rip" type="button" data-covr="${esc(c)}"><span class="covr-txt"><b>${esc(c)}</b><small>제품 ${items.length}개</small></span><span class="covr-pics">${pics.map(src => `<img loading="lazy" decoding="async" alt="" src="${src}">`).join("")}</span><span class="covr-go" aria-hidden="true"><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg></span></button>`;
+      if(c === "트라이포텐" && pics.length > 2) pics.push(pics.splice(1,1)[0]); /* 스틱형 사진은 맨 오른쪽 */
+      return `<button class="covr-card rip" type="button" data-covr="${esc(c)}"><span class="covr-txt"><b>${esc(c)}</b></span><span class="covr-pics">${pics.map(src => `<img loading="lazy" decoding="async" alt="" src="${src}">`).join("")}</span><span class="covr-go" aria-hidden="true"><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg></span></button>`;
     }).join("") + `</div>`;
     catEmpty.hidden = true;
     renderCatBar();
@@ -7567,11 +7651,13 @@ function initSheetHub(){
     }
   });
   listEl.addEventListener("keydown", e => {
+    const ac = e.target.closest && e.target.closest("[data-faq-copy]");
+    if(ac && (e.key === "Enter" || e.key === " ") && !e.repeat){ e.preventDefault(); ac.click(); return; }
     const q = e.target.closest(".faq .q"); if(!q || e.isComposing) return;
     const all = navButtons(), i = all.indexOf(q);
     if(e.key === "ArrowDown"){ e.preventDefault(); focusCard(all[i+1]); }
     else if(e.key === "ArrowUp"){ e.preventDefault(); if(i > 0) focusCard(all[i-1]); else { searchEl.focus(); searchEl.select(); } }
-    else if(e.key === "Enter"){ e.preventDefault(); const card = q.closest(".faq"); quickCopy(Number(card.dataset.index), card.querySelector(".quick-copy")); }
+    else if(e.key === "Enter"){ e.preventDefault(); const card = q.closest(".faq"); if(faqAccordion()) toggleFaqRow(card); else quickCopy(Number(card.dataset.index), card.querySelector(".quick-copy")); }
     else if(e.key === "ArrowRight"){ e.preventDefault(); q.click(); }
     else if(e.key === "Escape"){ e.preventDefault(); e.stopPropagation(); searchEl.focus(); searchEl.select(); }
   });
@@ -14935,8 +15021,8 @@ go(page);
 </script>
 <style id="authFlowStyle">
 /* 로그인 배경: 위바이옴 시그니처 남색(#252863, C100 M97 Y29 K22) 계열 빛이 천천히 흐른다. 작은 캔버스(160×100)를 화면 크기로 늘려 부드럽게 보이게 한다. */
-.auth-gate.auth-flowing{background:#ecedf4}
-:root[data-theme="dark"] .auth-gate.auth-flowing{background:#0c0d1f}
+.auth-gate.auth-flowing{background:#eef0ff}
+:root[data-theme="dark"] .auth-gate.auth-flowing{background:#0b0c24}
 .auth-gate.auth-flowing .auth-bgblob,.auth-gate.auth-flowing::before{display:none}
 /* 로그인 창이 떠 있는 동안 뒤 화면 스크롤바를 숨긴다 */
 html:has(.auth-gate:not(.off)),html:has(.auth-gate:not(.off)) body{overflow:hidden!important;scrollbar-gutter:auto!important}
@@ -14953,17 +15039,17 @@ g.prepend(cv);g.classList.add("auth-flowing");
 const W=160,H=100;
 /* [x, y, 반지름, 흔들림 x, 흔들림 y, 속도, 위상, 밝은 색, 어두운 색] */
 const B=[
-  [.18,.22,.62,.20,.16,1.257,0.0,"86,90,150","37,40,99"],
-  [.82,.18,.55,.18,.20,1.15,1.7,"140,144,196","52,56,130"],
-  [.70,.82,.66,.22,.14,1.05,3.1,"37,40,99","24,26,66"],
-  [.22,.86,.52,.18,.18,1.2,4.4,"110,114,172","37,40,99"],
-  [.50,.50,.42,.24,.22,.95,2.3,"190,192,226","66,70,140"]
+  [.18,.22,.62,.20,.16,1.257,0.0,"92,104,255","72,82,230"],
+  [.82,.18,.55,.18,.20,1.15,1.7,"130,215,255","40,150,215"],
+  [.70,.82,.66,.22,.14,1.05,3.1,"37,40,99","22,24,80"],
+  [.22,.86,.52,.18,.18,1.2,4.4,"176,128,255","120,70,230"],
+  [.50,.50,.42,.24,.22,.95,2.3,"205,214,255","70,96,205"]
 ];
 const dark=()=>document.documentElement.dataset.theme==="dark";
 let px=0,py=0,tx=0,ty=0;
 function paint(t){
   const d=dark();
-  ctx.globalCompositeOperation="source-over";ctx.fillStyle=d?"#0c0d1f":"#ecedf4";ctx.fillRect(0,0,W,H);
+  ctx.globalCompositeOperation="source-over";ctx.fillStyle=d?"#0b0c24":"#eef0ff";ctx.fillRect(0,0,W,H);
     for(const b of B){
     const x=(b[0]+Math.sin(t*b[5]+b[6])*b[3]+px*.03)*W,y=(b[1]+Math.cos(t*b[5]*1.3+b[6])*b[4]+py*.03)*H,r=b[2]*W*(1+Math.sin(t*b[5]*.7+b[6])*.08);
     const gr=ctx.createRadialGradient(x,y,0,x,y,r),c=d?b[8]:b[7],a=d?.42:.78;
