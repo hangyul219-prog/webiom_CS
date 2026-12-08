@@ -6414,6 +6414,8 @@ const poEmpty = document.getElementById("poEmpty");
 const poCatsBar = document.getElementById("poCatsBar");
 const poSearch = document.getElementById("poSearch");
 const PO_CAT_ORDER = ["두뇌엔 닥터","고업액상","유산균","에스클래스","트라이포텐","기타"];
+/* 화면의 카테고리는 이름 오름차순(숫자·영어·한글), "기타"만 맨 뒤 */
+function poCatsSorted(){ return [...new Set(PHONE.map(p => p.cat))].sort((a,b) => (a==="기타") - (b==="기타") || (faqSortRank(a) - faqSortRank(b)) || a.localeCompare(b, "ko", {numeric:true, sensitivity:"base"})); }
 let PHONE = null;
 const poState = {q:"", cat:"ALL", open:new Set(), editing:null};
 /* 프로모션 가격표 탭: 엑셀(전화주문_프로모션_가격표.xlsx) '가격표' 시트 값을 그대로 보여준다. 화면에서 수정하지 않는다. */
@@ -6595,7 +6597,7 @@ function poMatrixHtml(items){
 }
 function renderPoBar(){
   loadPhone();
-  const cats = PO_CAT_ORDER.filter(c => PHONE.some(p => p.cat === c)).concat([...new Set(PHONE.map(p=>p.cat))].filter(c=>!PO_CAT_ORDER.includes(c)));
+  const cats = poCatsSorted();
   const counts = new Map(); PHONE.forEach(p => counts.set(p.cat,(counts.get(p.cat)||0)+1));
   poCatsBar.innerHTML = `<button class="hcat ${poState.cat==="ALL"?"on":""}" data-cat="ALL" type="button"><span>전체</span><span class="n">${PHONE.length}</span></button>`
     + cats.map(c => `<button class="hcat ${poState.cat===c?"on":""}" data-cat="${esc(c)}" type="button"><span>${esc(c)}</span><span class="n">${counts.get(c)}</span></button>`).join("")
@@ -6613,7 +6615,7 @@ function renderPoList(){
     if(typeof cartRender==="function") cartRender();
     return;
   }
-  const cats = PO_CAT_ORDER.filter(c => PHONE.some(p => p.cat === c)).concat([...new Set(PHONE.map(p=>p.cat))].filter(c=>!PO_CAT_ORDER.includes(c)));
+  const cats = poCatsSorted();
   if(!poState.seeded && cats.length){ cats.forEach(c => poState.open.add(c)); poState.seeded = true; } /* 처음엔 모두 펼친 채로 */
   /* 전체·검색 없음이면 제품정보처럼 카테고리 카드만 보여 준다 */
   if(!q && poState.cat === "ALL" && !poState.editing){
