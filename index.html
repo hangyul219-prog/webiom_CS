@@ -4202,6 +4202,8 @@ function refreshQuickBlock(){
   listEl.innerHTML = homeHtml();
 }
 /* 목록 순서: 제목 첫 글자가 숫자 → 영어 → 한글 → 그 밖 순, 같은 무리 안에서는 오름차순(숫자는 크기대로) */
+/* 이름 정렬: 띄어쓰기 무시, 숫자·영어·한글 순 오름차순 */
+function nameCompare(a,b){ const x = String(a||"").replace(/\s+/g,""), y = String(b||"").replace(/\s+/g,""); return (faqSortRank(x) - faqSortRank(y)) || x.localeCompare(y, "ko", {numeric:true, sensitivity:"base"}); }
 function faqSortRank(t){ const c = String(t||"").trim().charAt(0); return /[0-9]/.test(c) ? 0 : /[A-Za-z]/.test(c) ? 1 : /[가-힣ㄱ-ㆎ]/.test(c) ? 2 : 3; }
 function faqSorted(arr){
   return arr.slice().sort((a,b) => { const ta = qLines(a).title, tb = qLines(b).title; return (faqSortRank(ta) - faqSortRank(tb)) || ta.localeCompare(tb, "ko", {numeric:true, sensitivity:"base"}); });
@@ -5750,7 +5752,7 @@ function renderCatList(){
   let html = "", shown = 0;
   cats.forEach(c => {
     if(!q && catState.cat !== "ALL" && catState.cat !== c) return;
-    const items = PROD.filter(p => p.cat === c && pmatch(p,q)).sort((a,b) => (faqSortRank(a.name) - faqSortRank(b.name)) || String(a.name).localeCompare(String(b.name), "ko", {numeric:true, sensitivity:"base"})); /* 숫자·영어·한글 순 오름차순 */
+    const items = PROD.filter(p => p.cat === c && pmatch(p,q)).sort((a,b) => nameCompare(a.name, b.name)); /* 숫자·영어·한글 순 오름차순 */
     if(!items.length) return;
     shown += items.length;
     const open = q ? true : (catState.cat !== "ALL" ? true : catState.open.has(c));
@@ -6414,8 +6416,6 @@ const poEmpty = document.getElementById("poEmpty");
 const poCatsBar = document.getElementById("poCatsBar");
 const poSearch = document.getElementById("poSearch");
 const PO_CAT_ORDER = ["두뇌엔 닥터","고업액상","유산균","에스클래스","트라이포텐","기타"];
-/* 화면의 카테고리는 이름 오름차순(숫자·영어·한글), "기타"만 맨 뒤 */
-function poCatsSorted(){ return [...new Set(PHONE.map(p => p.cat))].sort((a,b) => (a==="기타") - (b==="기타") || (faqSortRank(a) - faqSortRank(b)) || a.localeCompare(b, "ko", {numeric:true, sensitivity:"base"})); }
 let PHONE = null;
 const poState = {q:"", cat:"ALL", open:new Set(), editing:null};
 /* 프로모션 가격표 탭: 엑셀(전화주문_프로모션_가격표.xlsx) '가격표' 시트 값을 그대로 보여준다. 화면에서 수정하지 않는다. */
@@ -6460,7 +6460,7 @@ function promoMatrixHtml(s, items){
 function promoListHtml(q){
   const P = loadPromo(); let shown = 0;
   const secs = P.sections.map(s => {
-    const items = s.items.filter(it => poMatchText({name:it.name, cat:[s.name, s.cat || ""].join(" ")}, q));
+    const items = s.items.filter(it => poMatchText({name:it.name, cat:[s.name, s.cat || ""].join(" ")}, q)).sort((a,b) => nameCompare(a.name, b.name));
     if(!items.length) return "";
     shown += items.length;
     const dup = items.length === 1 && items[0].name === s.name;
@@ -6597,7 +6597,7 @@ function poMatrixHtml(items){
 }
 function renderPoBar(){
   loadPhone();
-  const cats = poCatsSorted();
+  const cats = PO_CAT_ORDER.filter(c => PHONE.some(p => p.cat === c)).concat([...new Set(PHONE.map(p=>p.cat))].filter(c=>!PO_CAT_ORDER.includes(c)));
   const counts = new Map(); PHONE.forEach(p => counts.set(p.cat,(counts.get(p.cat)||0)+1));
   poCatsBar.innerHTML = `<button class="hcat ${poState.cat==="ALL"?"on":""}" data-cat="ALL" type="button"><span>전체</span><span class="n">${PHONE.length}</span></button>`
     + cats.map(c => `<button class="hcat ${poState.cat===c?"on":""}" data-cat="${esc(c)}" type="button"><span>${esc(c)}</span><span class="n">${counts.get(c)}</span></button>`).join("")
@@ -6615,7 +6615,7 @@ function renderPoList(){
     if(typeof cartRender==="function") cartRender();
     return;
   }
-  const cats = poCatsSorted();
+  const cats = PO_CAT_ORDER.filter(c => PHONE.some(p => p.cat === c)).concat([...new Set(PHONE.map(p=>p.cat))].filter(c=>!PO_CAT_ORDER.includes(c)));
   if(!poState.seeded && cats.length){ cats.forEach(c => poState.open.add(c)); poState.seeded = true; } /* 처음엔 모두 펼친 채로 */
   /* 전체·검색 없음이면 제품정보처럼 카테고리 카드만 보여 준다 */
   if(!q && poState.cat === "ALL" && !poState.editing){
@@ -6635,7 +6635,7 @@ function renderPoList(){
   cats.forEach(c => {
     if(!q && poState.cat !== "ALL" && poState.cat !== c) return;
     const items = PHONE.filter(p => p.cat === c && (poMatchText(p,q) || p.id === poState.editing));
-    items.sort((a,b) => (faqSortRank(a.name) - faqSortRank(b.name)) || String(a.name).localeCompare(String(b.name), "ko", {numeric:true, sensitivity:"base"}));
+    items.sort((a,b) => nameCompare(a.name, b.name));
     if(!items.length) return;
     shown += items.length;
     const open = q ? true : (poState.cat !== "ALL" ? true : poState.open.has(c)) || items.some(p=>p.id===poState.editing);
