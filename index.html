@@ -3131,6 +3131,12 @@ body{background:var(--bg);color:var(--ink);letter-spacing:-.011em}
 #vocApp .v-dash .v-cost-lg i.other,#vocApp .v-dash .v-cost .v-seg-bar i.other{background:var(--c1)}
 /* 테마를 바꾸는 순간에는 색 전환 애니메이션을 끈다(모든 색이 한꺼번에 번지지 않게) */
 html.no-tr *,html.no-tr *::before,html.no-tr *::after{transition:none!important}
+
+/* ===== 맥 재질: 사이드바 = 알루미늄(위가 밝고 아래로 내려갈수록 짙어짐 + 위쪽 빛 반사), 바탕 = 옅은 금속 톤 ===== */
+body{background:linear-gradient(180deg,#f2f2f5 0%,#e6e6ea 100%) fixed}
+.side{background:linear-gradient(180deg,rgba(255,255,255,.55) 0%,rgba(255,255,255,0) 22%),linear-gradient(180deg,#e9e9ed 0%,#dcdce1 55%,#d2d2d8 100%)!important;-webkit-backdrop-filter:saturate(180%) blur(24px);backdrop-filter:saturate(180%) blur(24px);border-right:1px solid rgba(0,0,0,.12)!important;box-shadow:inset -1px 0 0 rgba(255,255,255,.75)}
+:root[data-theme="dark"] body{background:linear-gradient(180deg,#202022 0%,#18181a 100%) fixed}
+:root[data-theme="dark"] .side{background:linear-gradient(180deg,rgba(255,255,255,.07) 0%,rgba(255,255,255,0) 22%),linear-gradient(180deg,#3a3a3e 0%,#2e2e32 55%,#262629 100%)!important;border-right:1px solid rgba(0,0,0,.55)!important;box-shadow:inset -1px 0 0 rgba(255,255,255,.07)}
 </style>
 <script>/* 화면을 열 때 나중에 붙는 스타일(반품·CRM·홈·표 도구)보다 이 스타일이 늘 뒤에 오게 한다 */
 new MutationObserver(()=>{const s=document.getElementById("appleSkin");if(s&&s!==document.head.lastElementChild)document.head.appendChild(s);}).observe(document.head,{childList:true});
