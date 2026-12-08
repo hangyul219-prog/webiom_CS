@@ -15391,5 +15391,103 @@ addEventListener("scroll",hide,true);
 .content>#vocApp .v-side{background:transparent!important}
 .content>#vocApp .v-title-row .v-search{background:var(--surface)!important;box-shadow:var(--hair)}
 </style>
+<script id="tabsScript">
+/* ---------- 열린 메뉴 탭 (크롬 탭처럼) ----------
+   왼쪽 메뉴로 연 화면을 맨 위 탭 줄에 모아 두고, 누르면 그 화면으로 바로 돌아간다.
+   각 화면의 필터·선택은 원래 화면 상태(S)에 남아 있고, 여기서는 스크롤 위치와 FAQ 카테고리·검색어를 기억해 되돌린다.
+   탭 목록은 이 브라우저에 저장(webiom_tabs_v1)해 새로고침해도 남는다. */
+(()=>{
+const TABS=[["home","homeNavBtn","홈"],["faq","homeBtn","FAQ"],["cat","openCatalogBtn","제품정보"],["po","openPhoneBtn","전화주문 가격표"],["ret","openReturnBtn","반품 관리"],["voc","openVocBtn","VOC"],["crm","openCrmBtn","CRM 관리"]];
+const BY=Object.fromEntries(TABS.map(t=>[t[0],t])),KEY="webiom_tabs_v1";
+const content=document.querySelector(".content");if(!content)return;
+const on=id=>!!document.getElementById(id)?.classList.contains("on");
+/* 지금 보이는 화면: syncSideMenu와 같은 기준 */
+const current=()=>on("catModal")?"cat":on("poModal")?"po":on("retApp")?"ret":on("homeApp")?"home":on("vocApp")?"voc":on("crmApp")?"crm":"faq";
+let open=[];try{open=JSON.parse(localStorage.getItem(KEY)||"[]").filter(k=>BY[k]);}catch(_){}
+let cur=current(),busy=false;const scroll={},faqState={};
+if(!open.includes(cur))open.push(cur);
+const bar=document.createElement("div");bar.className="tabbar";bar.setAttribute("role","tablist");bar.setAttribute("aria-label","열린 메뉴");
+content.prepend(bar);
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(open));}catch(_){}};
+const icon=k=>{const s=document.getElementById(BY[k][1])?.querySelector("svg");return s?s.outerHTML:"";};
+function draw(){
+  bar.innerHTML=open.map(k=>`<div class="tab${k===cur?" on":""}" role="tab" aria-selected="${k===cur}" tabindex="${k===cur?0:-1}" data-k="${k}" title="${BY[k][2]}">${icon(k)}<span>${BY[k][2]}</span>${open.length>1?`<button type="button" class="tab-x" data-x="${k}" aria-label="${BY[k][2]} 탭 닫기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17"/></svg></button>`:""}</div>`).join("");
+  save();
+}
+function go(k){
+  if(k===cur)return;
+  busy=true;
+  if(k==="faq"){
+    const st=faqState;document.getElementById("homeBtn").click();
+    /* FAQ 버튼은 '전체'로 돌아가므로, 보던 카테고리·검색어를 되살린다 */
+    if(st.cat!==undefined&&typeof renderCats==="function"){activeCat=st.cat;searchEl.value=st.q||"";renderCats();render();renderHits();}
+  }else document.getElementById(BY[k][1])?.click();
+  busy=false;settle();
+}
+/* 화면이 바뀌면(왼쪽 메뉴·탭·다른 화면의 링크 어느 쪽이든) 탭을 맞춘다 */
+function settle(){
+  const k=current();if(k===cur&&open.includes(k)){draw();return;}
+  if(cur==="faq"&&typeof activeCat!=="undefined")Object.assign(faqState,{cat:activeCat,q:searchEl.value});
+  const was=cur;cur=k;
+  if(!open.includes(k)){const i=open.indexOf(was);open.splice(i<0?open.length:i+1,0,k);}
+  draw();
+  const y=scroll[k]||0;requestAnimationFrame(()=>requestAnimationFrame(()=>window.scrollTo(0,y)));
+}
+addEventListener("scroll",()=>{scroll[cur]=window.scrollY;},{passive:true});
+let t=0;const mo=new MutationObserver(()=>{if(busy)return;cancelAnimationFrame(t);t=requestAnimationFrame(settle);});
+for(const id of ["catModal","poModal","retApp","homeApp","vocApp","crmApp"]){const el=document.getElementById(id);if(el)mo.observe(el,{attributes:true,attributeFilter:["class"]});}
+/* 뒤에 만들어지는 화면(#retApp 등)도 잡는다 */
+new MutationObserver(()=>{for(const id of ["retApp","homeApp","vocApp","crmApp"]){const el=document.getElementById(id);if(el&&!el._tabObs){el._tabObs=1;mo.observe(el,{attributes:true,attributeFilter:["class"]});}}}).observe(content,{childList:true});
+function closeTab(k){
+  const i=open.indexOf(k);if(i<0||open.length<2)return;
+  open.splice(i,1);delete scroll[k];
+  if(k===cur)go(open[Math.min(i,open.length-1)]);else draw();
+}
+bar.addEventListener("click",e=>{
+  const x=e.target.closest("[data-x]");if(x){e.stopPropagation();closeTab(x.dataset.x);return;}
+  const tb=e.target.closest(".tab");if(tb)go(tb.dataset.k);
+});
+/* 가운데 버튼 클릭으로 닫기(크롬과 같음) */
+bar.addEventListener("auxclick",e=>{const tb=e.target.closest(".tab");if(e.button===1&&tb){e.preventDefault();closeTab(tb.dataset.k);}});
+bar.addEventListener("keydown",e=>{
+  const tb=e.target.closest(".tab");if(!tb)return;
+  const i=open.indexOf(tb.dataset.k);
+  if(e.key==="ArrowRight"||e.key==="ArrowLeft"){e.preventDefault();const n=open[(i+(e.key==="ArrowRight"?1:-1)+open.length)%open.length];go(n);bar.querySelector(`[data-k="${n}"]`)?.focus();}
+  else if(e.key==="Enter"||e.key===" "){e.preventDefault();go(tb.dataset.k);}
+  else if(e.key==="Delete"){e.preventDefault();closeTab(tb.dataset.k);}
+});
+/* Ctrl+W 대신 Ctrl+Shift+W? 브라우저 단축키와 겹치므로 단축키는 두지 않는다 */
+draw();
+console.assert(["home","faq","cat","po","ret","voc","crm"].every(k=>BY[k]&&document.getElementById(BY[k][1])),"탭: 왼쪽 메뉴 버튼을 찾지 못함");
+})();
+</script>
+<style id="tabsStyle">
+:root{--tabs-h:40px}
+.content>.tabbar{position:sticky;top:0;z-index:12;display:flex;align-items:flex-end;gap:0;height:var(--tabs-h);padding:0 12px;box-sizing:border-box;background:#e8e8ed;overflow-x:auto;scrollbar-width:none}
+[data-theme="dark"] .content>.tabbar{background:#0e0e0f}
+.tabbar::-webkit-scrollbar{display:none}
+.tabbar .tab{position:relative;display:flex;align-items:center;gap:8px;flex:0 1 200px;min-width:96px;height:32px;padding:0 8px 0 12px;border-radius:10px 10px 0 0;color:var(--ink-2,#3a3a3c);font-size:13px;font-weight:500;cursor:pointer;user-select:none;white-space:nowrap}
+.tabbar .tab>svg{flex:none;width:15px;height:15px}
+.tabbar .tab>span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.tabbar .tab:not(.on):hover{background:color-mix(in srgb,var(--surface,#fff) 55%,transparent)}
+.tabbar .tab.on{background:var(--bg,#f5f5f7);color:var(--ink,#1d1d1f);font-weight:600}
+/* 크롬처럼: 선택 안 된 탭 사이에만 가는 세로선 */
+.tabbar .tab:not(.on)+.tab:not(.on)::before{content:"";position:absolute;left:0;top:9px;bottom:9px;width:1px;background:var(--line,rgba(0,0,0,.12))}
+.tabbar .tab:not(.on):hover+.tab::before,.tabbar .tab:not(.on)+.tab:hover::before{opacity:0}
+.tabbar .tab:focus-visible{outline:2px solid var(--brand,#0071e3);outline-offset:-2px}
+.tab-x{flex:none;display:grid;place-items:center;width:20px;height:20px;padding:0;border:0;border-radius:50%;background:transparent;color:inherit;opacity:.55;cursor:pointer}
+.tab-x svg{width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+.tab-x:hover{opacity:1;background:var(--fill-2,rgba(0,0,0,.08))}
+/* 화면 높이에 맞춘 화면들은 탭 줄만큼 줄이고, FAQ 머리 줄은 탭 줄 아래에 붙는다 */
+.content>:is(#vocApp,#retApp,#crmApp,#homeApp){height:calc(100vh - var(--tabs-h))!important}
+.content>.topbar{top:var(--tabs-h)!important}
+.content>.bigm .bigm-panel{top:var(--tabs-h)!important;height:calc(100vh - var(--tabs-h))!important}
+.v-table-wrap{max-height:calc(100vh - 310px - var(--tabs-h))}
+#retApp .v-table-wrap{max-height:calc(100vh - 280px - var(--tabs-h))!important}
+@media (min-width:1001px){#homeApp .h-bento:has(>.h-todo){min-height:calc(100vh - 272px - var(--tabs-h))!important}}
+/* 홈은 스크롤 없이 한 화면이 원칙이라, 탭 줄이 차지한 만큼 위아래 여백을 줄인다 */
+@media (min-width:1001px){html:root:root:root:root:root #homeApp .h-page{padding-top:24px!important;padding-bottom:40px!important}}
+@media (max-width:1000px){:root{--tabs-h:0px}.content>.tabbar{display:none}}
+</style>
 </body>
 </html>
