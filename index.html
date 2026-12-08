@@ -15017,6 +15017,9 @@ cats.addEventListener("click",e=>{if(matchMedia("(max-width:1000px)").matches&&e
 .cat-block.open .faq,.v-enter>*,.v-enter .v-card,#homeApp .h-tile,.sheet-row,.wave{animation:mFade .2s ease-out both!important;animation-delay:0s!important}
 .v-enter .v-bar i,.v-enter .v-cost .v-seg-bar,.v-enter .v-arc,#homeApp .h-bar i,#homeApp .h-track i{animation-duration:.45s!important;animation-timing-function:var(--m-out)!important;animation-delay:0s!important}
 #vocApp.on{animation:mFade .16s ease-out both!important}
+/* FAQ·제품정보·전화주문 가격표도 메뉴를 누르면 같은 방식으로 살짝 나타남 */
+.content>.topbar,.content>main,.content>.bigm.on .bigm-panel{animation:mFade .2s ease-out both}
+@media (prefers-reduced-motion:reduce){.content>.topbar,.content>main,.content>.bigm.on .bigm-panel{animation:none}}
 
 /* 6) 대시보드 쪽 넘기기·메뉴 접기: 화면 전환(View Transition)으로 부드럽게 */
 ::view-transition-group(*){animation-duration:.32s;animation-timing-function:var(--m-out)}
