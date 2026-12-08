@@ -15411,7 +15411,7 @@ content.prepend(bar);
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(open));}catch(_){}};
 const icon=k=>{const s=document.getElementById(BY[k][1])?.querySelector("svg");return s?s.outerHTML:"";};
 function draw(){
-  bar.innerHTML=open.map(k=>`<div class="tab${k===cur?" on":""}" role="tab" aria-selected="${k===cur}" tabindex="${k===cur?0:-1}" data-k="${k}" title="${BY[k][2]}">${icon(k)}<span>${BY[k][2]}</span>${open.length>1?`<button type="button" class="tab-x" data-x="${k}" aria-label="${BY[k][2]} 탭 닫기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17"/></svg></button>`:""}</div>`).join("");
+  bar.innerHTML=open.map(k=>`<div class="tab${k===cur?" on":""}" draggable="true" role="tab" aria-selected="${k===cur}" tabindex="${k===cur?0:-1}" data-k="${k}" title="${BY[k][2]}">${icon(k)}<span>${BY[k][2]}</span>${open.length>1?`<button type="button" class="tab-x" data-x="${k}" aria-label="${BY[k][2]} 탭 닫기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17"/></svg></button>`:""}</div>`).join("");
   save();
 }
 function go(k){
@@ -15456,6 +15456,17 @@ bar.addEventListener("keydown",e=>{
   else if(e.key==="Enter"||e.key===" "){e.preventDefault();go(tb.dataset.k);}
   else if(e.key==="Delete"){e.preventDefault();closeTab(tb.dataset.k);}
 });
+/* 끌어서 순서 바꾸기: 끄는 동안 다른 탭 위를 지나면 그 자리로 바로 옮긴다(크롬과 같음) */
+/* 끄는 탭 노드는 다시 그리지 않고 옮기기만 한다: 지우면 dragend가 안 온다 */
+let drag=null;
+bar.addEventListener("dragstart",e=>{drag=e.target.closest(".tab");if(!drag)return;e.dataTransfer.effectAllowed="move";e.dataTransfer.setData("text/plain",drag.dataset.k);drag.classList.add("drag");});
+bar.addEventListener("dragover",e=>{
+  if(!drag)return;e.preventDefault();
+  const tb=e.target.closest(".tab");if(!tb||tb===drag)return;
+  const r=tb.getBoundingClientRect();bar.insertBefore(drag,e.clientX>r.left+r.width/2?tb.nextSibling:tb);
+});
+bar.addEventListener("drop",e=>{if(drag)e.preventDefault();});
+bar.addEventListener("dragend",()=>{if(!drag)return;drag=null;open=[...bar.children].map(x=>x.dataset.k);draw();});
 /* Ctrl+W 대신 Ctrl+Shift+W? 브라우저 단축키와 겹치므로 단축키는 두지 않는다 */
 draw();
 console.assert(["home","faq","cat","po","ret","voc","crm"].every(k=>BY[k]&&document.getElementById(BY[k][1])),"탭: 왼쪽 메뉴 버튼을 찾지 못함");
@@ -15475,6 +15486,7 @@ console.assert(["home","faq","cat","po","ret","voc","crm"].every(k=>BY[k]&&docum
 .tabbar .tab:not(.on)+.tab:not(.on)::before{content:"";position:absolute;left:0;top:9px;bottom:9px;width:1px;background:var(--line,rgba(0,0,0,.12))}
 .tabbar .tab:not(.on):hover+.tab::before,.tabbar .tab:not(.on)+.tab:hover::before{opacity:0}
 .tabbar .tab:focus-visible{outline:2px solid var(--brand,#0071e3);outline-offset:-2px}
+.tabbar .tab.drag{opacity:.45}
 .tab-x{flex:none;display:grid;place-items:center;width:20px;height:20px;padding:0;border:0;border-radius:50%;background:transparent;color:inherit;opacity:.55;cursor:pointer}
 .tab-x svg{width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
 .tab-x:hover{opacity:1;background:var(--fill-2,rgba(0,0,0,.08))}
