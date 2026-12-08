@@ -3195,7 +3195,6 @@ html:root .covr-go .ic-svg{width:16px;height:16px}
 @media (prefers-reduced-motion:reduce){html:root .covr-card{transition:none}html:root .covr-card:hover{transform:none}}
 
 /* ===== FAQ = 짧은 줄 목록을 3칸으로(위→아래 순), 질문을 누르면 답변 카드가 아래로 열리고, 답변을 누르면 복사 ===== */
-html:root #list .grid.g2{grid-template-columns:repeat(2,minmax(0,1fr))!important;grid-template-rows:repeat(var(--rows2,1),auto)!important}
 html:root #list .grid{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;grid-auto-flow:column;grid-template-rows:repeat(var(--rows3,1),auto);column-gap:28px!important;row-gap:0!important;padding:6px 20px!important;border-radius:16px;background:var(--surface);box-shadow:0 0 0 .5px rgba(0,0,0,.09),0 1px 2px rgba(0,0,0,.04),inset 0 1px 0 #fff}
 @media (max-width:1279px){html:root #list .grid{grid-template-columns:repeat(2,minmax(0,1fr))!important;grid-template-rows:repeat(var(--rows2,1),auto)}}
 @media (max-width:1000px){html:root #list .grid{grid-template-columns:1fr!important;grid-auto-flow:row;grid-template-rows:none}}
@@ -5064,7 +5063,7 @@ document.addEventListener("pointerdown", e => { if(faqAccordion() && !(e.target.
 document.addEventListener("keydown", e => { if(e.key === "Escape" && faqAccordion() && listEl.querySelector(".faq.acc-open")){ const f = listEl.querySelector(".faq.acc-open"); closeFaqRows(); f.querySelector(".q").focus(); } });
 /* 3칸·2칸 목록은 위에서 아래로 읽히게: 칸마다 줄 수를 정해 준다 */
 new MutationObserver(() => {
-  listEl.querySelectorAll(".grid").forEach(g => { const n = g.querySelectorAll(":scope > .faq").length; g.style.setProperty("--rows3", Math.max(1, Math.ceil(n/3))); g.style.setProperty("--rows2", Math.max(1, Math.ceil(n/2))); g.classList.toggle("g2", n <= 24); });   /* shortcut: 24개 이하면 2열로 넓게(짧은 목록이 화면 위쪽에만 몰리지 않게), 화면 높이 기준이 필요해지면 바꾼다 */
+  listEl.querySelectorAll(".grid").forEach(g => { const n = g.querySelectorAll(":scope > .faq").length; g.style.setProperty("--rows3", Math.max(1, Math.ceil(n/3))); g.style.setProperty("--rows2", Math.max(1, Math.ceil(n/2))); });
 }).observe(listEl, {childList:true, subtree:false});
 function faqCopyFromList(idx, el){
   const item = FAQ_DATA[idx]; if(!item) return;
