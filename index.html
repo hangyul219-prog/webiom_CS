@@ -14978,11 +14978,15 @@ function detect(rows){
     }
     return {type:"call",label:"통화내역",rows:out,skip};
   }
-  if((f=findHead(rows,["배송일","주문구분","상품명","수량"]))){
-    const c=f.col,K=keyer(),out=[];
+  /* 출고량: 머리글이 없으면(줄만 복사해 붙여넣기) '배송일 | 물류센터 | 판매처명 | 판매처명2 | 상제품 | 주문구분 | 상품코드 | 상품명 | 수량' 순서로 본다 */
+  const SHIP_ORD=["배송일","물류센터","판매처명","판매처명2","상제품","주문구분","상품코드","상품명","수량"];
+  const shipLike=r=>r.length>=9&&toISO(r[0])&&/주문$/.test(String(r[5]).trim())&&digits(r[8])!=null;
+  if((f=findHead(rows,["배송일","주문구분","상품명","수량"]))||(rows.length&&rows.filter(shipLike).length>=rows.length*.6&&(f={i:-1,col:n=>SHIP_ORD.indexOf(n)}))){
+    const c=f.col,K=keyer(),out=[];let other=0;
     for(const r of rows.slice(f.i+1)){const d=toISO(r[c("배송일")]),q=(digits(r[c("수량")])||0)*(c("입수")>=0?(digits(r[c("입수")])||1):1),p=String(r[c("상품명")]||"").trim(),g=String(r[c("주문구분")]||"").trim();
-      if(!d||!q||!p||!g)continue;out.push({k:K([d,r[c("물류센터")]||"",r[c("판매처명")]||"",r[c("상품코드")]||"",p,g,q].join("|")),d,g,p,q});}
-    return {type:"ship",label:"출고량",rows:out};
+      if(!d||!q||!p||!g)continue;if(g!=="일반주문"){other++;continue;}   /* 일반주문만 센다(사은품·임의주문은 뺌) */
+      out.push({k:K([d,r[c("물류센터")]||"",r[c("판매처명")]||"",r[c("상품코드")]||"",p,g,q].join("|")),d,g,p,q});}
+    return {type:"ship",label:"출고량",rows:out,other};
   }
   /* 입금: 머리글이 있으면 이름으로, 없으면 '날짜 | 판매처 | 입금자명 | 입금액 | 상품 | 수량 | 내용 | 입금날짜 | 입금확인 | 비고' 순서로 본다 */
   const hb=findHead(rows,["입금자명","입금액"]),bc=hb?hb.col:n=>({날짜:0,판매처:1,입금자명:2,입금액:3,주문상품명:4,수량:5,내용:6,입금날짜:7,입금확인:8,비고:9})[n]??-1;
@@ -15099,7 +15103,7 @@ function renderSales(){
   const bm=base.slice(0,7),last12=Array.from({length:12},(_,i)=>addM(bm,i-11)),mMax=Math.max(1,...last12.map(m=>months[m]||0));
   const top5m=Object.entries(months).sort((a,b)=>b[1]-a[1]).slice(0,5);
   const src={card:0,bank:0};for(const[d,g]of Object.entries(S.day))if(d>=a&&d<=e){src.card+=g.pg+g.term;src.bank+=g.bank;}
-  const ship={};for(const x of S.ship)if(x.d>=a&&x.d<=e)ship[x.p]=(ship[x.p]||0)+(+x.q||0);
+  const ship={};for(const x of S.ship)if(x.d>=a&&x.d<=e&&x.g==="일반주문")ship[x.p]=(ship[x.p]||0)+(+x.q||0);
   const shipTop=Object.entries(ship).sort((a,b)=>b[1]-a[1]).slice(0,5),shipT=Object.values(ship).reduce((a,b)=>a+b,0);
   pS.innerHTML=`<div class="dp-wrap">${head("전화주문 매출",`${P.per} · 자료 ${L.replace(/-/g,".")}까지`,picker(P))}
   <section class="dp-strip">
@@ -15206,9 +15210,9 @@ function openUpload(){
   closeUpload();found=[];
   const w=document.createElement("div");w.className="ui-dlg-wrap dp-modal";w.id="dpUp";
   w.innerHTML=`<div class="ui-dlg dp-up" role="dialog" aria-modal="true" aria-label="자료 올리기"><h2 class="ui-dlg-t">자료 올리기</h2>
-    <p class="ui-dlg-d">받은 파일을 그대로 끌어다 놓거나 고르세요. 카드 마감(.xls), 상담내역 마감(.zip), 통화 마감(.xlsx), 출고량을 알아서 구분합니다. 입금 내역은 아래 칸에 복사해 붙여넣으세요.</p>
+    <p class="ui-dlg-d">받은 파일을 그대로 끌어다 놓거나 고르세요. 카드 마감(.xls), 상담내역 마감(.zip), 통화 마감(.xlsx), 출고량을 알아서 구분합니다. 입금 내역과 출고량은 아래 칸에 복사해 붙여넣어도 됩니다.</p>
     <label class="dp-drop"><input type="file" multiple accept=".xls,.xlsx,.zip,.csv" hidden><b>파일을 여기에 놓거나 눌러서 고르기</b><span>여러 개를 한 번에 올려도 됩니다</span></label>
-    <textarea class="ui-dlg-in dp-paste" placeholder="입금 내역 붙여넣기 (엑셀에서 줄을 복사해 Ctrl+V)"></textarea>
+    <textarea class="ui-dlg-in dp-paste" placeholder="입금 내역·출고량 붙여넣기 (엑셀에서 줄을 복사해 Ctrl+V)"></textarea>
     <div class="dp-found" aria-live="polite"></div>
     <div class="ui-dlg-b"><button type="button" data-u="close">닫기</button><button type="button" class="ui-dlg-ok" data-u="save" disabled>저장</button></div></div>`;
   document.body.appendChild(w);
@@ -15236,7 +15240,7 @@ function rangeOf(rows){const ds=rows.map(r=>r.d).sort();return ds.length?(ds[0]=
 function showFound(){
   const box=document.querySelector("#dpUp .dp-found");if(!box)return;
   box.innerHTML=found.map(f=>f.bad?`<div class="dp-f bad"><b>${esc(f.name)}</b><span>${esc(f.err||"어떤 자료인지 알아보지 못했습니다. 받은 파일 그대로인지 확인해 주세요.")}</span></div>`
-    :`<div class="dp-f"><b>${esc(f.label)}</b><span>${esc(f.name)} · ${num(f.rows.length)}건 · ${rangeOf(f.rows)}${f.type==="pg"||f.type==="bank"?" · 합계 "+won(f.rows.reduce((a,r)=>a+r.a,0)):""}${f.type==="call"&&f.skip?` · 연결 안 된 통화 ${num(f.skip)}건 제외`:""}${f.type==="bank"&&f.other?` · 전화주문 아닌 ${num(f.other)}건 제외`:""}${f.type==="bank"&&f.skip?` · 입금날짜 없는 ${num(f.skip)}건 제외`:""}${f.type==="crm"||f.type==="call"?" · 이 날짜들은 새 자료로 바뀝니다":""}</span></div>`).join("");
+    :`<div class="dp-f"><b>${esc(f.label)}</b><span>${esc(f.name)} · ${num(f.rows.length)}건 · ${rangeOf(f.rows)}${f.type==="pg"||f.type==="bank"?" · 합계 "+won(f.rows.reduce((a,r)=>a+r.a,0)):""}${f.type==="call"&&f.skip?` · 연결 안 된 통화 ${num(f.skip)}건 제외`:""}${f.type==="bank"&&f.other?` · 전화주문 아닌 ${num(f.other)}건 제외`:""}${f.type==="ship"&&f.other?` · 일반주문 아닌 ${num(f.other)}건 제외`:""}${f.type==="bank"&&f.skip?` · 입금날짜 없는 ${num(f.skip)}건 제외`:""}${f.type==="crm"||f.type==="call"?" · 이 날짜들은 새 자료로 바뀝니다":""}</span></div>`).join("");
   const ok=document.querySelector("#dpUp [data-u=save]");if(ok)ok.disabled=!found.some(f=>!f.bad&&f.rows.length);
 }
 async function save(){
