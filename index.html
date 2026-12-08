@@ -3167,6 +3167,7 @@ body{background:linear-gradient(180deg,#f2f2f5 0%,#e6e6ea 100%) fixed}
 
 /* ===== 제품정보 첫 화면 = 카테고리 카드 ===== */
 html:root #catModal:has(.covr) :is(#catExpandAll,#catCollapseAll){display:none}
+html:root #poModal:has(.covr) :is(#poExpandAll,#poCollapseAll){display:none}
 html:root .covr{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:20px}
 html:root .covr-card{position:relative;display:flex;flex-direction:column;justify-content:space-between;min-height:260px;padding:24px 24px 0;border:0;border-radius:16px;background:var(--surface);box-shadow:0 0 0 .5px rgba(0,0,0,.09),0 1px 2px rgba(0,0,0,.04),inset 0 1px 0 #fff;color:var(--ink);text-align:left;overflow:hidden;cursor:pointer;transition:transform .2s ease-out,box-shadow .2s}
 html:root .covr-card:hover{transform:translateY(-2px);box-shadow:0 0 0 .5px rgba(0,0,0,.1),0 8px 24px rgba(0,0,0,.08)}
@@ -6523,6 +6524,19 @@ function renderPoList(){
   }
   const cats = PO_CAT_ORDER.filter(c => PHONE.some(p => p.cat === c)).concat([...new Set(PHONE.map(p=>p.cat))].filter(c=>!PO_CAT_ORDER.includes(c)));
   if(!poState.seeded && cats.length){ cats.forEach(c => poState.open.add(c)); poState.seeded = true; } /* 처음엔 모두 펼친 채로 */
+  /* 전체·검색 없음이면 제품정보처럼 카테고리 카드만 보여 준다 */
+  if(!q && poState.cat === "ALL" && !poState.editing){
+    loadProducts();
+    poList.innerHTML = `<div class="covr">` + cats.map(c => {
+      const pics = [...new Set(PHONE.filter(p => p.cat === c).map(p => { const pr = findProductByMatch(p.match); return pr ? cardThumbSrc(pr) : ""; }).filter(Boolean))].slice(0,4);
+      if(c === "트라이포텐" && pics.length > 2) pics.push(pics.splice(1,1)[0]);
+      return `<button class="covr-card rip" type="button" data-covr="${esc(c)}"><span class="covr-txt"><b>${esc(c)}</b></span><span class="covr-pics">${pics.map(src => `<img loading="lazy" decoding="async" alt="" src="${src}">`).join("")}</span><span class="covr-go" aria-hidden="true"><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg></span></button>`;
+    }).join("") + `</div>`;
+    poEmpty.hidden = true;
+    renderPoBar();
+    if(typeof cartRender==="function") cartRender();
+    return;
+  }
   let html = "", shown = 0;
   cats.forEach(c => {
     if(!q && poState.cat !== "ALL" && poState.cat !== c) return;
@@ -6602,6 +6616,8 @@ document.getElementById("poScrim").addEventListener("click", closePhone);
 
 /* --- 클릭 위임: 카테고리 접기/펼치기, 제품정보 링크, 편집 진입/종료, 구간·추가구성 추가삭제 --- */
 poList.addEventListener("click", async e => {
+  const ov = e.target.closest("[data-covr]");
+  if(ov){ poState.cat = ov.dataset.covr; poState.open.add(poState.cat); renderPoList(); return; }
   const head = e.target.closest(".pcat-head");
   if(head){
     const b = head.closest(".pcat"), on = !b.classList.contains("open");
