@@ -3258,6 +3258,38 @@ html:root #catList .vchip small{font-size:12px!important;color:var(--muted)!impo
 html:root #catList .vchip small::before{content:"·";margin-right:5px}
 html:root #catList .vchip:hover{background:var(--line)!important;filter:none!important}
 
+/* ===== 전화주문 가격표 비교표 ===== */
+html:root #poList :is(.po-link,.po-edit-btn){height:26px;padding:0 10px;border:0!important;border-radius:999px!important;background:var(--line-2)!important;color:var(--ink-2,var(--ink))!important;font-size:12px;font-weight:600;box-shadow:none!important;white-space:nowrap}
+html:root #poList .po-link{color:var(--brand)!important}
+html:root #poList .tag{border:0;border-radius:999px;padding:2px 8px;background:var(--brand-soft);color:var(--brand-ink);font-size:11px;font-weight:600;white-space:nowrap}
+/* A 비교표 */
+html:root #poList .pva-wrap{overflow-x:auto;padding:0 20px 16px}
+html:root #poList .pva{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+html:root #poList .pva.few{width:auto;min-width:min(100%,640px)}html:root #poList .pva.few .pva-p{width:auto;min-width:340px}html:root #poList .pva.few .pva-q{min-width:150px}
+html:root #poList .pva th,html:root #poList .pva td{padding:16px 14px;border-bottom:1px solid var(--line-2);vertical-align:middle}
+html:root #poList .pva tr:first-child th{padding:8px 14px 10px;font-size:14px;font-weight:600;color:var(--ink-2,var(--muted))}
+html:root #poList .pva tr:last-child>*{border-bottom:0}
+html:root #poList .pva .pva-q{text-align:center;min-width:96px}
+html:root #poList .pva .pva-q{background:linear-gradient(90deg,rgba(118,118,128,calc(var(--g0,0)*.08)),rgba(118,118,128,calc(var(--g1,0)*.08)))}
+html:root #poList .pva .pva-p{position:relative;text-align:left;width:28%;min-width:220px}
+html:root #poList .pva-p[scope=row]>*{vertical-align:middle}
+html:root #poList .pva-pic{display:inline-grid;place-items:center;width:44px;height:44px;margin-right:14px;border-radius:10px;background:var(--fill-2,var(--line-2));overflow:hidden}
+html:root #poList .pva-pic img{max-width:90%;max-height:40px;object-fit:contain}
+html:root #poList .pva-nm{display:inline-flex;flex-direction:column;gap:1px}
+html:root #poList .pva-nm small{font-size:12px;font-weight:500;color:var(--muted)}
+html:root #poList .pva-nm b{font-size:16px;font-weight:700;color:var(--ink);line-height:1.3}
+html:root #poList .pva-cell{display:inline-flex;flex-direction:column;align-items:center;gap:2px;padding:6px 12px;margin:-6px -12px;border:0;border-radius:10px;background:transparent;cursor:copy;text-align:center}
+html:root #poList .pva-cell:hover{background:var(--brand-soft)}
+html:root #poList .pva-cell :is(b,small,span){white-space:nowrap}
+html:root #poList .pva-cell b{font-size:18px;font-weight:700;letter-spacing:-.01em;color:var(--ink)}
+html:root #poList .pva-cell small{font-size:12px;color:var(--muted);opacity:.85}
+html:root #poList .pva-gift{font-size:12px;font-weight:700;color:var(--ok,#1a9e6b)}
+html:root #poList .pva-bonus{max-width:140px;margin-top:3px;overflow:hidden;text-overflow:ellipsis;font-size:11px;font-weight:600;color:var(--brand)}
+html:root #poList .pva-none{color:var(--muted);opacity:.45;font-size:18px}
+html:root #poList .pva-x{position:absolute;right:8px;top:50%;transform:translateY(-50%);display:flex;gap:4px;white-space:nowrap}
+html:root #poList .pva-x :is(.po-link,.po-edit-btn){opacity:0;transition:opacity .12s}
+html:root #poList .pva tr:is(:hover,:focus-within) .pva-x :is(.po-link,.po-edit-btn){opacity:1}
+@media (hover:none){html:root #poList .pva-x :is(.po-link,.po-edit-btn){opacity:1}}
 /* FAQ 사이드바 분류에는 숫자를 보이지 않음 */
 .side :is(.cat,.cat-group-btn) .n{display:none!important}
 
@@ -6503,6 +6535,36 @@ function poCardHtml(p){
       })();
   return `<article class="po-card ${editing?"editing":""}"><div class="po-card-h"><b>${esc(p.name)}</b>${busy}${metaBtn}${editing?"":link}${editBtn}</div>${body}</article>`;
 }
+/* ===== 전화주문 가격표: 카테고리마다 비교표(줄은 상품, 칸은 수량) ===== */
+function poThumb(p){ const pr = findProductByMatch(p.match), src = pr ? cardThumbSrc(pr) : ""; return src ? `<img loading="lazy" decoding="async" alt="" src="${src}">` : ""; }
+function poNum(n){ return Number(n||0).toLocaleString("ko-KR"); }
+function poActsHtml(p){
+  const prod = findProductByMatch(p.match);
+  return `${prod?`<button class="po-link rip" type="button" data-open="${prod.id}">제품정보</button>`:""}<button class="po-edit-btn rip" type="button" data-po-edit="${p.id}">수정</button>`;
+}
+/* A: 비교표 - 줄은 상품, 칸은 수량 */
+function poNamePrefix(names){
+  if(names.length < 2) return "";
+  let pre = names.reduce((a,n) => { let i = 0; while(i < a.length && i < n.length && a[i] === n[i]) i++; return a.slice(0,i); });
+  const kind = ch => /[0-9]/.test(ch) ? "d" : /[A-Za-z]/.test(ch) ? "l" : /[가-힣]/.test(ch) ? "h" : "";
+  /* 단어 중간에서 끊기지 않게 줄인다 */
+  while(pre.length && names.some(n => { const nx = n.charAt(pre.length), k = kind(nx); return k && k === kind(pre.charAt(pre.length-1)); })) pre = pre.slice(0,-1);
+  if(pre.trim().length < 3 || names.some(n => !n.slice(pre.length).trim())) return "";
+  return pre;
+}
+function poMatrixHtml(items){
+  const qs = [...new Set(items.flatMap(p => p.tiers.map(t => Number(t.q))))].sort((a,b) => a-b);
+  const gv = i => `style="--g0:${(i/qs.length).toFixed(3)};--g1:${((i+1)/qs.length).toFixed(3)}"`; /* 상품 칸 옆에서 0으로 시작해 오른쪽으로 갈수록 진해지는 바탕 */
+  const pre = poNamePrefix(items.map(p => String(p.name)));
+  const head = `<tr><th class="pva-p">상품</th>${qs.map((q,i) => `<th class="pva-q" ${gv(i)}>${q}개</th>`).join("")}</tr>`;
+  const rows = items.map(p => `<tr><th class="pva-p" scope="row"><span class="pva-pic">${poThumb(p)}</span><span class="pva-nm">${pre?`<small>${esc(pre.trim())}</small>`:""}<b>${esc(pre ? String(p.name).slice(pre.length).trim() : p.name)}</b></span><span class="pva-x">${poActsHtml(p)}</span></th>${qs.map((q,qi) => {
+    const ti = p.tiers.findIndex(t => Number(t.q) === q), t = p.tiers[ti];
+    if(!t) return `<td class="pva-q pva-none" ${gv(qi)}><span aria-label="없음">·</span></td>`;
+    const bonus = t.bonus && t.bonus.length ? `<span class="pva-bonus" title="${esc(t.bonus.map(x => `${x.name} ×${x.qty}`).join(", "))}">+ ${esc(t.bonus.map(x => `${x.name} ${x.qty}개`).join(", "))}</span>` : "";
+    return `<td class="pva-q" ${gv(qi)}><button class="pva-cell" type="button" data-cart-add="${esc(p.id)}" data-ti="${ti}" title="주문 계산에 담기">${t.g>0?`<span class="pva-gift">+${t.g} 증정</span>`:""}<b>${poNum(t.price)}</b><small>개당 ${poNum(t.unit)}</small>${bonus}</button></td>`;
+  }).join("")}</tr>`).join("");
+  return `<div class="pva-wrap"><table class="pva${qs.length < 4 ? " few" : ""}">${head}${rows}</table></div>`;
+}
 function renderPoBar(){
   loadPhone();
   const cats = PO_CAT_ORDER.filter(c => PHONE.some(p => p.cat === c)).concat([...new Set(PHONE.map(p=>p.cat))].filter(c=>!PO_CAT_ORDER.includes(c)));
@@ -6543,10 +6605,11 @@ function renderPoList(){
   cats.forEach(c => {
     if(!q && poState.cat !== "ALL" && poState.cat !== c) return;
     const items = PHONE.filter(p => p.cat === c && (poMatchText(p,q) || p.id === poState.editing));
+    items.sort((a,b) => (faqSortRank(a.name) - faqSortRank(b.name)) || String(a.name).localeCompare(String(b.name), "ko", {numeric:true, sensitivity:"base"}));
     if(!items.length) return;
     shown += items.length;
     const open = q ? true : (poState.cat !== "ALL" ? true : poState.open.has(c)) || items.some(p=>p.id===poState.editing);
-    html += `<section class="pcat ${open?"open":""}" data-cat="${esc(c)}"><button class="pcat-head rip" type="button" aria-expanded="${open}"><span class="chev"><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></span><span>${esc(c)}</span><span class="cnt">${items.length}</span><span class="hint">${open?"접기":"펼치기"}</span></button><div class="pcat-body"><div class="pcat-inner"><div class="po-grid" style="padding:6px 15px 17px">${items.map(poCardHtml).join("")}</div></div></div></section>`;
+    html += `<section class="pcat ${open?"open":""}" data-cat="${esc(c)}"><button class="pcat-head rip" type="button" aria-expanded="${open}"><span class="chev"><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></span><span>${esc(c)}</span><span class="cnt">${items.length}</span><span class="hint">${open?"접기":"펼치기"}</span></button><div class="pcat-body"><div class="pcat-inner">${!items.some(p => p.id === poState.editing) ? poMatrixHtml(items) : `<div class="po-grid" style="padding:6px 15px 17px">${items.map(poCardHtml).join("")}</div>`}</div></div></section>`;
   });
   poList.innerHTML = html;
   poEmpty.hidden = shown > 0;
