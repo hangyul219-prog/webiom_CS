@@ -10426,7 +10426,7 @@ const vref=p=>FBX.api.ref(FBX.db,FIREBASE_ROOT+"/voc"+(p?"/"+p:""));
 const listOf=v=>Array.isArray(v)?v.filter(x=>x!=null):(v&&typeof v==="object"?Object.values(v):[]);
 const photosOf=it=>Object.entries(it.photos||{}).sort((a,b)=>(a[1].at||0)-(b[1].at||0));
 
-const S={view:"list",prev:"list",openId:null,started:false,loaded:false,err:"",
+const S={view:"dash",prev:"list",openId:null,started:false,loaded:false,err:"",
   filter:{cat:"",q:"",channel:"",product:"",fault:"",resolution:"",status:"",assignee:"",aged:false,major:false,from:"",to:""},board:{group:"cat",preset:"all",from:"",to:""},boardMore:new Set(),sel:new Set(),viewId:"",commentDraft:{},me:"",cellEdit:false,
   sort:{key:"receivedAt",dir:-1},limit:200,limitN:5000,capped:false,boardCat:"",period:"all",deferred:false};
 /* 탭을 닫으면 처음 화면으로: 보기·필터·정렬만 처음 값으로 되돌린다(데이터·담당자 설정은 그대로) */
@@ -10531,7 +10531,7 @@ function start(){
     render();
   },fail);
   /* 로그아웃하면 detachCloud가 호출해 구독을 끊고 화면의 자료를 지운다. */
-  F.unsubs.push(()=>{clearOpenSubs();if(unItems)unItems();unItems=null;unViews();savedViews={};S.sel.clear();S.commentDraft={};unTrash();un2();S.started=false;S.limitN=5000;S.purged=false;S.trashLoaded=false;serverRaw={};trash={};items=new Map();draft=null;thumbCache.clear();imageCache.clear();close();S.view="list";S.openId=null;resetFilter();Object.keys(timers).forEach(k=>clearTimeout(timers[k]));Object.keys(pending).forEach(k=>delete pending[k]);unsaved.clear();if(main)main.innerHTML="";});
+  F.unsubs.push(()=>{clearOpenSubs();if(unItems)unItems();unItems=null;unViews();savedViews={};S.sel.clear();S.commentDraft={};unTrash();un2();S.started=false;S.limitN=5000;S.purged=false;S.trashLoaded=false;serverRaw={};trash={};items=new Map();draft=null;thumbCache.clear();imageCache.clear();close();S.view="dash";S.openId=null;resetFilter();Object.keys(timers).forEach(k=>clearTimeout(timers[k]));Object.keys(pending).forEach(k=>delete pending[k]);unsaved.clear();if(main)main.innerHTML="";});
   return true;
 }
 function setSave(t){saveState=t;const el=document.getElementById("vSave");if(el)el.textContent=t;}
