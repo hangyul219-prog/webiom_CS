@@ -15442,7 +15442,7 @@ for(const id of ["catModal","poModal","retApp","homeApp","vocApp","crmApp"]){con
 new MutationObserver(()=>{for(const id of ["retApp","homeApp","vocApp","crmApp"]){const el=document.getElementById(id);if(el&&!el._tabObs){el._tabObs=1;mo.observe(el,{attributes:true,attributeFilter:["class"]});}}}).observe(content,{childList:true});
 /* 닫은 탭은 다시 열 때 처음 화면(전체·필터 없음)으로 연다: 크롬에서 탭을 닫았다 새로 여는 것과 같게 */
 const RESET={
-  faq:()=>{delete faqState.cat;delete faqState.q;},
+  faq:()=>{delete faqState.cat;delete faqState.q;activeCat="ALL";searchEl.value="";writeIds(CAT_GROUP_KEY,[]);renderCats();},
   cat:()=>{catState.cat="ALL";catState.q="";catSearch.value="";},
   po:()=>{poState.cat="ALL";poState.q="";poSearch.value="";},
   voc:()=>window.vocReset?.(),ret:()=>window.retReset?.(),crm:()=>window.crmReset?.()
