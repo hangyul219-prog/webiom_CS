@@ -10429,6 +10429,9 @@ const photosOf=it=>Object.entries(it.photos||{}).sort((a,b)=>(a[1].at||0)-(b[1].
 const S={view:"list",prev:"list",openId:null,started:false,loaded:false,err:"",
   filter:{cat:"",q:"",channel:"",product:"",fault:"",resolution:"",status:"",assignee:"",aged:false,major:false,from:"",to:""},board:{group:"cat",preset:"all",from:"",to:""},boardMore:new Set(),sel:new Set(),viewId:"",commentDraft:{},me:"",cellEdit:false,
   sort:{key:"receivedAt",dir:-1},limit:200,limitN:5000,capped:false,boardCat:"",period:"all",deferred:false};
+/* 탭을 닫으면 처음 화면으로: 보기·필터·정렬만 처음 값으로 되돌린다(데이터·담당자 설정은 그대로) */
+const S0=JSON.stringify({view:S.view,prev:S.prev,openId:null,filter:S.filter,board:S.board,viewId:"",sort:S.sort,limit:S.limit,boardCat:"",period:S.period});
+window.vocReset=()=>{Object.assign(S,JSON.parse(S0));S.sel.clear();S.boardMore.clear();};
 let optBase=null,optSaved=false;   /* 옵션 화면을 연 때의 값(저장할 때 내가 바꾼 목록만 쓰려고), 서버에 옵션이 있는지 */
 let items=new Map(),options=DEFAULT_OPTIONS,draft=null,root,main,pop=null,saveState="";
 const pending={},timers={},retryMs={},unsaved=new Map(),thumbCache=new Map(),imageCache=new Map();
@@ -12242,6 +12245,7 @@ const ageOf=date=>Math.floor((new Date(todayIso()+"T00:00:00")-new Date(date+"T0
 
 /* pin: 지금 화면에 있는 반품(순서대로). copy: 처리결과 복사 중인 원본 {key,text} */
 const S={tab:"todo",aged:false,q:"",qf:"",seller:"",courier:"",result:"",from:"",to:"",limit:200,sel:new Set(),open:new Set(),started:false,loaded:false,err:"",pin:null,copy:null};
+window.retReset=()=>{Object.assign(S,{tab:"todo",aged:false,q:"",qf:"",seller:"",courier:"",result:"",from:"",to:"",limit:200,pin:null,copy:null});S.sel.clear();S.open.clear();};
 /* vocIdx: 주문번호 → 같은 주문번호의 VOC 목록 */
 let RAW=new Map(),items=new Map(),G=new Map(),shown=[],root,main,plan=null,vocIdx=new Map(),picks=[];
 
@@ -13409,6 +13413,7 @@ console.assert((()=>{const r=convOf({phones:["01011111111","01022222222","010333
 /* CRM 1건 = 대상 추출 1번. crm/lists/<id>: 이름·조건·기준일·발송일·대상(targets)·전화주문 Raw·전환 통계(conv). */
 let root,main,lists={},tpls={},unsub=null,loaded=false,err="";
 const S={raw:"",file:null,ref:todayIso(),sel:"brain90",ord:"",cProd:"",cMode:"over",cDays:90,parsed:null};
+window.crmReset=()=>Object.assign(S,{raw:"",file:null,ref:todayIso(),sel:"brain90",ord:"",cProd:"",cMode:"over",cDays:90,parsed:null});
 function start(){
   const F=fb();if(!F||unsub)return;
   const u1=F.api.onValue(cref("lists"),s=>{lists=s.val()||{};loaded=true;err="";draw();drawDetailIfGone();},e=>{console.error("crm",e);err="서버 권한을 확인해주세요. Firebase Realtime Database 규칙에서 webiomCs/v1/crm 경로의 읽기·쓰기를 허용해야 합니다.";loaded=true;draw();});
@@ -15435,10 +15440,18 @@ let t=0;const mo=new MutationObserver(()=>{cancelAnimationFrame(t);t=requestAnim
 for(const id of ["catModal","poModal","retApp","homeApp","vocApp","crmApp"]){const el=document.getElementById(id);if(el)mo.observe(el,{attributes:true,attributeFilter:["class"]});}
 /* 뒤에 만들어지는 화면(#retApp 등)도 잡는다 */
 new MutationObserver(()=>{for(const id of ["retApp","homeApp","vocApp","crmApp"]){const el=document.getElementById(id);if(el&&!el._tabObs){el._tabObs=1;mo.observe(el,{attributes:true,attributeFilter:["class"]});}}}).observe(content,{childList:true});
+/* 닫은 탭은 다시 열 때 처음 화면(전체·필터 없음)으로 연다: 크롬에서 탭을 닫았다 새로 여는 것과 같게 */
+const RESET={
+  faq:()=>{delete faqState.cat;delete faqState.q;},
+  cat:()=>{catState.cat="ALL";catState.q="";catSearch.value="";},
+  po:()=>{poState.cat="ALL";poState.q="";poSearch.value="";},
+  voc:()=>window.vocReset?.(),ret:()=>window.retReset?.(),crm:()=>window.crmReset?.()
+};
 function closeTab(k){
   const i=open.indexOf(k);if(i<0||open.length<2)return;
   open.splice(i,1);
   if(k===cur)go(open[Math.min(i,open.length-1)]);else draw();
+  RESET[k]?.();
 }
 bar.addEventListener("click",e=>{
   const x=e.target.closest("[data-x]");if(x){e.stopPropagation();closeTab(x.dataset.x);return;}
