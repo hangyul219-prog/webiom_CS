@@ -15422,7 +15422,7 @@ content.prepend(bar);
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(open));}catch(_){}};
 const icon=k=>{const s=document.getElementById(BY[k][1])?.querySelector("svg");return s?s.outerHTML:"";};
 function draw(){
-  bar.innerHTML=open.map(k=>`<div class="tab${k===cur?" on":""}" draggable="true" role="tab" aria-selected="${k===cur}" tabindex="${k===cur?0:-1}" data-k="${k}" title="${BY[k][2]}">${icon(k)}<span>${BY[k][2]}</span>${open.length>1?`<button type="button" class="tab-x" data-x="${k}" aria-label="${BY[k][2]} 탭 닫기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17"/></svg></button>`:""}</div>`).join("");
+  bar.innerHTML=open.map(k=>`<div class="tab${k===cur?" on":""}" draggable="true" role="tab" aria-selected="${k===cur}" tabindex="${k===cur?0:-1}" data-k="${k}" title="${BY[k][2]}">${icon(k)}<span>${BY[k][2]}</span>${open.length>1||k!=="home"?`<button type="button" class="tab-x" data-x="${k}" aria-label="${BY[k][2]} 탭 닫기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17"/></svg></button>`:""}</div>`).join("");
   save();
 }
 function go(k){
@@ -15454,9 +15454,11 @@ const RESET={
   voc:()=>window.vocReset?.(),ret:()=>window.retReset?.(),crm:()=>window.crmReset?.()
 };
 function closeTab(k){
-  const i=open.indexOf(k);if(i<0||open.length<2)return;
+  const i=open.indexOf(k);if(i<0)return;
   open.splice(i,1);
-  if(k===cur)go(open[Math.min(i,open.length-1)]);else draw();
+  if(!open.length)open=["home"];   /* 다 닫으면 홈 */
+  const nx=open[Math.min(i,open.length-1)];
+  if(k===cur&&nx!==cur)go(nx);else draw();
   RESET[k]?.();
 }
 bar.addEventListener("click",e=>{
