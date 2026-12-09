@@ -11713,7 +11713,7 @@ async function exportXlsx(){
 }
 
 /* ---------- 그리기 ---------- */
-const NAV=[["list","table","목록"],["board","board","클레임 보기"],["dash","chart","통계 대시보드"],["trash","trash","휴지통"],["settings","gear","옵션 관리"]];
+const NAV=[["dash","chart","통계 대시보드"],["list","table","목록"],["board","board","클레임 보기"],["trash","trash","휴지통"],["settings","gear","옵션 관리"]];
 function drawSide(){
   const s=root.querySelector(".v-side"),cur=S.view==="detail"?S.prev:S.view;
   s.innerHTML=`<h1 class="v-hd">VOC</h1><div class="v-brand"><i>W</i><span>위바이옴<small>VOC</small></span></div>
