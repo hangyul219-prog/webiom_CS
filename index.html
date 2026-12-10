@@ -3367,6 +3367,25 @@ html :is(.h-tile,.v-panel,.v-kpi,.v-table-wrap){box-shadow:0 0 0 .5px rgba(0,0,0
 :root[data-theme="dark"] .side-tools{box-shadow:0 -1px 0 rgba(255,255,255,.08),0 -2px 0 rgba(0,0,0,.5)}
 :root[data-theme="dark"] :is(.h-tile,.v-panel,.v-kpi,.v-table-wrap){box-shadow:0 0 0 .5px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,255,255,.07)}
 :root[data-theme="dark"] .side{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='1.1' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .08 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"),linear-gradient(180deg,#3a3a3e 0%,#262629 100%)!important;box-shadow:inset -1px 0 0 rgba(0,0,0,.6),inset -2px 0 0 rgba(255,255,255,.14)!important}
+/* brand navy (#252863) accent, home hero card, larger KPI numbers */
+html:root:root:root:not([data-theme="dark"]){--brand:#252863;--brand-hover:#33378a;--brand-soft:rgba(37,40,99,.08);--brand-line:rgba(37,40,99,.28);--brand-ink:#252863;--blue:#252863;--blue-dark:#252863;--blue-soft:rgba(37,40,99,.08);--navy:#252863;accent-color:#252863}
+html:root:root:root[data-theme="dark"]{--brand:#474ca8;--brand-hover:#575dbd;--brand-soft:rgba(140,146,236,.18);--brand-line:rgba(140,146,236,.4);--brand-ink:#b9bcf5;accent-color:#8c92ec}
+html:root:root:root :is(#vocApp,#homeApp,#retApp,#cmdK,#crmApp){--c1:#252863}
+html:root:root:root[data-theme="dark"] :is(#vocApp,#homeApp,#retApp,#cmdK,#crmApp){--c1:#8c92ec}
+html:root:root:root .side-link.on{background:rgba(37,40,99,.08)!important;color:#252863!important}
+html:root:root:root[data-theme="dark"] .side-link.on{background:rgba(140,146,236,.16)!important;color:#d4d6fa!important}
+html:root:root:root:root #homeApp .h-tile.h-big{--bar-past:rgba(255,255,255,.2);--c1:#fff;background:#252863!important;box-shadow:0 8px 24px rgba(37,40,99,.18)!important;color:#fff!important}
+html:root:root:root:root #homeApp .h-tile.h-big:hover{background:#2c2f73!important}
+html:root:root:root:root[data-theme="dark"] #homeApp .h-tile.h-big{background:#2b2f7a!important;box-shadow:none!important}
+html:root:root:root:root #homeApp .h-tile.h-big :is(span,.h-foot,.h-cap,.h-go,b small,b em,.h-bar em){color:rgba(255,255,255,.68)!important}
+html:root:root:root:root #homeApp .h-tile.h-big b{color:#fff!important}
+html:root:root:root:root #homeApp .h-tile.h-big .h-bar s{color:#fff!important}
+html:root:root:root:root #homeApp .h-tile.h-big .h-bar span{background:transparent!important}
+html:root:root:root:root #homeApp .h-tile.h-big .v-pill.t-red{background:rgba(255,105,97,.22)!important;color:#ffc9c4!important}
+html:root:root:root:root #homeApp .h-tile>b{font-size:40px!important;font-weight:700!important;letter-spacing:-.03em!important;line-height:1.05!important}
+html:root:root:root:root #homeApp .h-tile.h-big>b{font-size:60px!important}
+html:root:root:root:root #homeApp .h-tile>b small{font-size:15px!important;font-weight:500!important;margin-left:3px!important}
+html:root:root:root:root .v-kpi b{font-size:30px!important;font-weight:700!important}
 </style>
 <script>/* 화면을 열 때 나중에 붙는 스타일(반품·CRM·홈·표 도구)보다 이 스타일이 늘 뒤에 오게 한다 */
 new MutationObserver(()=>{const s=document.getElementById("appleSkin");if(s&&s!==document.head.lastElementChild)document.head.appendChild(s);}).observe(document.head,{childList:true});
