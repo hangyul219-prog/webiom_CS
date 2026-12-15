@@ -3013,8 +3013,8 @@ body{background:linear-gradient(180deg,#f2f2f5 0%,#e6e6ea 100%) fixed}
   html:root .content>.bigm .bigm-tools{grid-column:2;grid-row:1;justify-content:flex-end;flex-wrap:nowrap;padding:27px 32px 14px 0;gap:12px}
   html:root .content>.bigm .bigm-search{flex:0 0 320px;height:40px}
   html:root .content>.bigm .bigm-tools .chip{height:40px}
-  html:root :is(#retApp,#crmApp) .v-title,html:root .topbar .meta-title{font-size:28px!important}
-  html:root #crmApp .v-page:not(.v-detail){padding-top:27px!important}
+  html:root :is(#retApp,#crmApp,#payApp) .v-title,html:root .topbar .meta-title{font-size:28px!important}
+  html:root :is(#crmApp,#payApp) .v-page:not(.v-detail){padding-top:27px!important}
   html:root #homeApp .dp-head{margin-top:0}
   html:root #homeApp .dp-nav{top:76px}
   html:root #homeApp .dp-tools{margin-right:172px}
@@ -3540,6 +3540,7 @@ document.addEventListener("click",e=>{if(!B.classList.contains("side-peek")||e.t
     <button class="side-link" id="openReturnBtn" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg>반품 관리</button>
     <button class="side-link" id="openVocBtn" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12Z"/><path d="M12 8v4M12 15.5v.5"/></svg>VOC</button>
     <button class="side-link" id="openCrmBtn" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H8l-4 4Z"/><path d="M8 9h8M8 12.5h5"/></svg>CRM 관리</button>
+    <button class="side-link" id="openPayBtn" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6.5 9.5v5M17.5 9.5v5"/></svg>입금확인·계산서</button>
     </nav>
     <div class="side-label" id="sideLabel">FAQ 카테고리</div>
     <nav class="cats" id="cats"></nav>
@@ -4163,9 +4164,10 @@ function renderCats(){
 /* 왼쪽 메뉴 강조: 제품정보·가격표 화면이 열려 있으면 그 메뉴를, 아니면 FAQ/카테고리를 표시 */
 function syncSideMenu(){
   const cat = document.getElementById("catModal")?.classList.contains("on"), po = document.getElementById("poModal")?.classList.contains("on"), ret = document.getElementById("retApp")?.classList.contains("on");
-  const home = document.getElementById("homeApp")?.classList.contains("on"), voc = document.getElementById("vocApp")?.classList.contains("on"), crm = document.getElementById("crmApp")?.classList.contains("on");
-  const faq = !cat && !po && !ret && !home && !voc && !crm;
+  const home = document.getElementById("homeApp")?.classList.contains("on"), voc = document.getElementById("vocApp")?.classList.contains("on"), crm = document.getElementById("crmApp")?.classList.contains("on"), pay = document.getElementById("payApp")?.classList.contains("on");
+  const faq = !cat && !po && !ret && !home && !voc && !crm && !pay;
   document.getElementById("openCrmBtn")?.classList.toggle("on", !!crm);
+  document.getElementById("openPayBtn")?.classList.toggle("on", !!pay);
   document.getElementById("homeNavBtn")?.classList.toggle("on", !!home);
   document.getElementById("openVocBtn")?.classList.toggle("on", !!voc);
   /* FAQ 카테고리 목록은 FAQ 화면에서만 보인다. */
@@ -13751,6 +13753,410 @@ function close(){
 document.getElementById("openCrmBtn").addEventListener("click",open);
 })();
 </script>
+<script id="payScript">
+/* ===== 입금확인·계산서: '입금확인&계산서 발행 요청' 엑셀의 시트 4개(입금확인·계산서발행·특판·사방넷주문번호사용내역)를 탭으로 보여 준다.
+   데이터: FIREBASE_ROOT/pay/<탭>/<id> = {o:순서, v:{칸번호:값}, at, by}. 고객 이름이 들어 있어 이 파일에는 넣지 않고 Firebase에만 둔다.
+   '엑셀 불러오기' = 파일의 시트 이름으로 탭을 찾아 통째로 바꾼다. 행을 누르면 수정, '행 추가'는 수기 입력.
+   입금확인 탭 '캡쳐로 입금확인': 은행 거래내역 캡쳐를 OCR(Tesseract.js)로 읽어 적요·입금액 칸만 줄마다 뽑고, 고른 줄을 입금확인에 채운다
+   (입금확인이 빈 같은 금액·이름의 요청 줄이 있으면 그 줄에 입금날짜·O, 없으면 새 줄). */
+(function(){
+"use strict";
+{const old=document.getElementById("payStyle");if(old)old.remove();
+ let css="";
+ const walk=(rules,wrap)=>{for(const r of rules){
+   if(r.media&&r.cssRules)walk(r.cssRules,t=>wrap(`@media ${r.media.mediaText}{${t}}`));
+   /* VOC 목록 전용 배치 규칙(:not(#crmApp)…)은 이 화면에 오면 제목 줄이 떠 버려서 빼고 옮긴다 */
+   else if(r.selectorText&&r.selectorText.includes("#vocApp")&&!r.selectorText.includes(":not(#crmApp)"))css+=wrap(r.cssText.replaceAll("#vocApp","#payApp"))+"\n";}};
+ for(const sh of document.styleSheets){try{walk(sh.cssRules,t=>t);}catch(e){}}
+ const st=document.createElement("style");st.id="payStyle";
+ st.textContent=css+`
+.content>#payApp{position:static;inset:auto;z-index:auto;grid-template-columns:minmax(0,1fr)}
+.content>#payApp .v-main{overflow:visible}
+.content>#payApp:not(#retApp) .v-page:not(.v-detail)>.v-title-row>.v-title{display:block}
+.content:has(>#payApp.on)>.topbar,.content:has(>#payApp.on)>main{display:none}
+.content:has(>#payApp .v-modal-wrap){z-index:20}
+#payApp .v-title-row{gap:8px}
+#payApp .v-title-row .v-search{width:min(320px,34vw)}
+#payApp .v-table{width:100%}
+#payApp .v-table td{white-space:pre-line;vertical-align:top;min-width:3.5em}
+#payApp .v-table td:not(.p-num):not(.p-chk):not(.p-nw){min-width:7em;max-width:22em}
+#payApp .p-num{text-align:right!important;font-variant-numeric:tabular-nums;white-space:nowrap!important}
+#payApp .p-chk{text-align:center!important}
+#payApp .p-nw{white-space:nowrap!important}
+#payApp .p-long>div{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+#payApp .v-table tbody tr{cursor:pointer}
+#payApp .p-more{display:block;margin:14px auto 0}
+#payApp .p-modal{width:min(640px,100%)}
+#payApp .p-modal.p-wide{width:min(880px,100%)}
+#payApp .p-form{display:grid;grid-template-columns:120px minmax(0,1fr);gap:8px 12px;align-items:center;margin:14px 0}
+#payApp .p-form label{font-size:13px;color:var(--v-mut)}
+#payApp .p-form :is(input[type=text],input[type=date],textarea){width:100%;box-sizing:border-box;height:34px;padding:0 10px;border:0;border-radius:8px;background:var(--fill-2);color:var(--v-ink);font:inherit;font-size:14px;outline:0}
+#payApp .p-form textarea{height:auto;min-height:56px;padding:8px 10px;resize:vertical}
+#payApp .p-form input[type=checkbox]{justify-self:start}
+#payApp .p-foot{display:flex;align-items:center;justify-content:flex-end;gap:6px;margin-top:14px}
+#payApp .p-foot .p-del{margin-right:auto;color:var(--danger,#d33)}
+#payApp .p-drop{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;min-height:120px;margin:12px 0;padding:16px;border:1.5px dashed var(--v-line);border-radius:12px;background:var(--fill-2);color:var(--v-mut);font-size:14px;text-align:center;outline:0}
+#payApp .p-drop.on,#payApp .p-drop:focus-visible{border-color:var(--brand,#252863);color:var(--v-ink)}
+#payApp .p-drop img{max-width:100%;max-height:200px;border-radius:8px;box-shadow:0 0 0 .5px var(--v-line)}
+#payApp .p-stat{font-size:13px;color:var(--v-mut);min-height:20px}
+#payApp .p-ocr-tbl{max-height:40vh;overflow:auto;border-radius:10px;box-shadow:0 0 0 .5px var(--v-line)}
+#payApp .p-ocr-tbl table{width:100%;border-collapse:collapse}
+#payApp .p-ocr-tbl :is(th,td){padding:6px 8px;border-bottom:.5px solid var(--v-line);font-size:13px;text-align:left}
+#payApp .p-ocr-tbl th{position:sticky;top:0;background:var(--v-bg);color:var(--v-mut);font-weight:500;z-index:1}
+#payApp .p-ocr-tbl input[type=text]{width:100%;box-sizing:border-box;height:30px;padding:0 8px;border:0;border-radius:6px;background:var(--fill-2);color:var(--v-ink);font:inherit;font-size:14px;outline:0}
+#payApp .p-ocr-tbl input.p-amt{text-align:right;font-variant-numeric:tabular-nums}
+#payApp .p-plan{font-size:12.5px;color:var(--v-mut);white-space:nowrap}
+#payApp .p-plan.m{color:var(--brand,#252863);font-weight:600}
+#payApp .p-plan.d{color:var(--danger,#d33)}
+#payApp .p-x{border:0;background:transparent;color:var(--v-mut);cursor:pointer;font-size:16px;line-height:1;padding:4px 6px;border-radius:6px}
+#payApp .p-x:hover{background:var(--fill-2);color:var(--v-ink)}
+#payApp .p-row{display:flex;align-items:center;gap:8px;margin:8px 0;font-size:13px;color:var(--v-mut)}
+#payApp .p-row input[type=date]{height:30px;padding:0 8px;border:0;border-radius:6px;background:var(--fill-2);color:var(--v-ink);font:inherit;font-size:13px}`;
+ document.head.appendChild(st);}
+
+const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const pad=n=>String(n).padStart(2,"0");
+const isoOf=d=>d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate());
+const todayIso=()=>isoOf(new Date());
+const toast=m=>showToast(m);
+const fb=()=>(typeof FBX!=="undefined"&&FBX&&FBX.ready&&FBX.user&&FBX.api&&FBX.db)?FBX:null;
+const pref=p=>FBX.api.ref(FBX.db,FIREBASE_ROOT+"/pay"+(p?"/"+p:""));
+const who=()=>(window.WB_NAMES&&window.WB_NAMES[FBX.loginId])||FBX.loginId||"사용자";
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const dateOf=s=>{const m=String(s||"").match(/(20\d{2})[-./년\s]*(\d{1,2})[-./월\s]*(\d{1,2})/)||String(s||"").match(/(?<!\d)(20\d{2})(\d{2})(\d{2})(?!\d)/);
+  if(!m)return "";const y=+m[1],mo=+m[2],d=+m[3];return mo>=1&&mo<=12&&d>=1&&d<=31?`${y}-${pad(mo)}-${pad(d)}`:"";};
+const moneyOf=s=>{const t=String(s??"").replace(/[,\s원₩]/g,"");return /^-?\d+(\.\d+)?$/.test(t)?Number(t):NaN;};
+const nameKey=s=>String(s||"").replace(/[^가-힣A-Za-z0-9]/g,"").toLowerCase();
+
+/* 탭 = 엑셀 시트. 칸 이름은 엑셀 제목 행 그대로. */
+const TABS=[
+  {k:"dep",sheet:"입금확인",cols:["NO","날짜","판매처","입금자명","입금액","주문상품명","수량","내용","입금날짜","입금확인","비고"]},
+  {k:"inv",sheet:"계산서발행",cols:["NO","날짜","판매처","발행금액","주문번호","주문상품명","내용","발행 시 요청사항","발행날짜","발행여부","비고","입금날짜","입금확인"]},
+  {k:"sp",sheet:"특판",cols:["주문자명","상품명","수량","입금확인","비고"],keep:true},   /* 칸 병합으로 묶인 줄이라 엑셀 순서 그대로 */
+  {k:"sbn",sheet:"사방넷주문번호사용내역",cols:["날짜","주문번호","등록자","주문자명","채널","비고"]}];
+const TAB=k=>TABS.find(t=>t.k===k);
+const isDate=c=>/날짜/.test(c),isMoney=c=>/(입금액|발행금액)$/.test(c),isChk=c=>/^(입금확인|발행여부)$/.test(c),isLong=c=>/^(내용|비고|발행 시 요청사항)$/.test(c);
+const show=(c,v)=>{v=v==null?"":String(v);if(!v)return "";
+  if(isDate(c)&&/^\d{4}-\d\d-\d\d$/.test(v))return v.replace(/-/g,".");
+  if(isMoney(c)||c==="수량"){const n=moneyOf(v);if(!isNaN(n))return n.toLocaleString();}
+  return v;};
+const PAGE=300;
+
+/* ---------- 상태 ---------- */
+let root,main,data={},loaded={},unsub=null,err="";
+const S={tab:"dep",q:"",limit:PAGE};
+window.payReset=()=>{Object.assign(S,{tab:"dep",q:"",limit:PAGE});const q=document.getElementById("pSearch");if(q)q.value="";};
+const cache={};
+function rowsOf(k){
+  const d=data[k]||{};if(cache[k]&&cache[k].d===d)return cache[k].a;
+  const a=Object.entries(d).map(([id,r])=>{const v=Object.assign([],r&&r.v||{});return {id,o:Number(r&&r.o)||0,v,s:v.map(x=>x==null?"":String(x)).join("\u0001").toLowerCase()};});
+  a.sort((x,y)=>TAB(k).keep?x.o-y.o:y.o-x.o);
+  cache[k]={d,a};return a;
+}
+function start(){
+  const F=fb();if(!F||unsub)return;
+  const us=TABS.map(t=>F.api.onValue(pref(t.k),s=>{data[t.k]=s.val()||{};loaded[t.k]=true;err="";if(t.k===S.tab||!loaded[S.tab])draw();else drawTabs();if(t.k==="dep")drawOcrPlans();},e=>{console.error("pay",e);err="서버 권한을 확인해주세요. Firebase Realtime Database 규칙에서 webiomCs/v1/pay 경로의 읽기·쓰기를 허용해야 합니다.";loaded[t.k]=true;draw();}));
+  unsub=()=>us.forEach(u=>u());
+  F.unsubs.push(()=>{if(unsub)unsub();unsub=null;data={};loaded={};close();});
+}
+
+/* ---------- 화면 ---------- */
+const ICON_SEARCH=`<svg class="vi" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="m20 20-3.5-3.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>`;
+function build(){
+  root=document.createElement("div");root.id="payApp";root.tabIndex=-1;root.setAttribute("aria-label","입금확인·계산서");
+  root.innerHTML=`<div class="v-main"><div class="v-page v-wide v-list-page">
+  <div class="v-title-row"><h1 class="v-title">입금확인·계산서</h1><span class="v-spacer"></span>
+    <label class="v-search">${ICON_SEARCH}<input id="pSearch" type="search" placeholder="이름·금액·상품·주문번호 검색" aria-label="입금확인·계산서 검색"></label>
+    <button type="button" class="v-btn" data-act="import">엑셀 불러오기</button>
+    <button type="button" class="v-btn" data-act="ocr" id="pOcrBtn">캡쳐로 입금확인</button>
+    <button type="button" class="v-btn primary" data-act="add">행 추가</button></div>
+  <div id="pBanner"></div><div id="pTabs"></div><div id="pBody"></div></div></div>`;
+  (document.querySelector(".content")||document.body).appendChild(root);main=root.querySelector("#pBody");
+  document.querySelector(".side")?.addEventListener("click",e=>{if(root.classList.contains("on")&&e.target.closest(".side-link:not(#openPayBtn),.cat"))close();},true);
+  root.addEventListener("mousedown",e=>{downOn=e.target;},true);
+  root.addEventListener("click",onClick);
+  root.addEventListener("input",onInput);
+  root.addEventListener("change",onInput);
+  window.addEventListener("keydown",e=>{if(!root.classList.contains("on")||e.key!=="Escape"||document.querySelector(".ui-dlg-wrap"))return;
+    if(document.getElementById("pEd")){e.preventDefault();closeEd();}else if(document.getElementById("pOcr")){e.preventDefault();closeOcr();}},true);
+  document.addEventListener("paste",e=>{if(!document.getElementById("pOcr"))return;
+    const it=[...(e.clipboardData?.items||[])].find(x=>x.type.startsWith("image/"));if(it){e.preventDefault();ocrImage(it.getAsFile());}});
+}
+function drawTabs(){
+  if(!root)return;
+  root.querySelector("#pTabs").innerHTML=`<div class="v-tabs" role="tablist">${TABS.map(t=>`<button type="button" class="v-tab${S.tab===t.k?" on":""}" role="tab" aria-selected="${S.tab===t.k}" data-act="tab" data-v="${t.k}">${esc(t.sheet)}<small>${loaded[t.k]?rowsOf(t.k).length.toLocaleString():""}</small></button>`).join("")}</div>`;
+}
+function filtered(){
+  const all=rowsOf(S.tab),q=S.q.trim().toLowerCase();if(!q)return all;
+  const q2=/^[\d,]+$/.test(q)?q.replace(/,/g,""):q;   /* 39,000 → 39000 으로도 찾기 */
+  return all.filter(r=>r.s.includes(q)||r.s.includes(q2));
+}
+function draw(){
+  if(!root||!root.classList.contains("on"))return;
+  const T=TAB(S.tab);
+  root.querySelector("#pBanner").innerHTML=err?`<div class="v-banner" role="alert">${esc(err)}</div>`:"";
+  root.querySelector("#pOcrBtn").hidden=S.tab!=="dep";
+  drawTabs();
+  if(!loaded[S.tab]){main.innerHTML=`<div class="v-blank"><b>불러오는 중…</b></div>`;return;}
+  const list=filtered();
+  if(!list.length){main.innerHTML=S.q.trim()?`<div class="v-blank"><b>찾는 내용이 없습니다</b></div>`:`<div class="v-blank"><b>아직 내용이 없습니다</b>'엑셀 불러오기'로 시트를 가져오거나 '행 추가'로 입력하세요.</div>`;return;}
+  const cls=c=>isMoney(c)||c==="수량"||c==="NO"?"p-num":isChk(c)?"p-chk":isDate(c)?"p-nw":isLong(c)?"p-long":"";
+  main.innerHTML=`<div class="v-table-wrap"><table class="v-table"><thead><tr>${T.cols.map(c=>`<th class="${cls(c)}">${esc(c)}</th>`).join("")}</tr></thead><tbody>${
+    list.slice(0,S.limit).map(r=>`<tr data-act="edit" data-v="${esc(r.id)}">${T.cols.map((c,i)=>`<td class="${cls(c)}">${isLong(c)?`<div>${esc(show(c,r.v[i]))}</div>`:esc(show(c,r.v[i]))}</td>`).join("")}</tr>`).join("")
+  }</tbody></table></div>${list.length>S.limit?`<button type="button" class="v-btn p-more" data-act="more">더 보기 (${(list.length-S.limit).toLocaleString()}건 남음)</button>`:""}`;
+}
+
+/* ---------- 행 수정·추가(수기 입력) ---------- */
+let edId=null;
+function nextNo(k){const T=TAB(k),i=T.cols.indexOf("NO");if(i<0)return "";let m=0;for(const r of rowsOf(k)){const n=moneyOf(r.v[i]);if(n>m)m=n;}return String(m+1);}
+const nextO=k=>rowsOf(k).reduce((m,r)=>Math.max(m,r.o),0)+1;
+const ISO_RE=/^\d{4}-\d\d-\d\d$/;
+function field(c,i,x){
+  const idn="pF"+i,lab=`<label for="${idn}">${esc(c)}</label>`;
+  if(isChk(c))return lab+`<input type="checkbox" id="${idn}"${x.trim()?" checked":""}>`;
+  if(isLong(c))return lab+`<textarea id="${idn}" rows="2">${esc(x)}</textarea>`;
+  if(isDate(c)&&(!x||ISO_RE.test(x)))return lab+`<input type="date" id="${idn}" value="${esc(x)}">`;
+  return lab+`<input type="text" id="${idn}" value="${esc(isMoney(c)?show(c,x):x)}"${isMoney(c)?' inputmode="numeric"':""}>`;
+}
+function openEd(id){
+  closeEd();const T=TAB(S.tab),r=id?rowsOf(S.tab).find(x=>x.id===id):null;if(id&&!r)return;edId=id;
+  const v=r?r.v:T.cols.map(c=>c==="NO"?nextNo(S.tab):c==="날짜"?todayIso():"");
+  const w=document.createElement("div");w.className="v-modal-wrap";w.id="pEd";
+  w.innerHTML=`<div class="v-modal p-modal" role="dialog" aria-modal="true" aria-label="${id?"행 수정":"행 추가"}"><div class="v-title-row"><h2 class="v-h2" style="margin:0">${esc(T.sheet)} · ${id?"수정":"행 추가"}</h2></div>
+  <div class="p-form">${T.cols.map((c,i)=>field(c,i,v[i]==null?"":String(v[i]))).join("")}</div>
+  <div class="p-foot">${id?`<button type="button" class="v-btn p-del" data-act="ed-del">삭제</button>`:""}<button type="button" class="v-btn" data-act="ed-close">취소</button><button type="button" class="v-btn primary" data-act="ed-save">저장</button></div></div>`;
+  root.appendChild(w);w.querySelector("input,textarea")?.focus();
+}
+function closeEd(){document.getElementById("pEd")?.remove();edId=null;}
+async function saveEd(){
+  const F=fb();if(!F)return;const T=TAB(S.tab),k=S.tab,v={};
+  T.cols.forEach((c,i)=>{const el=document.getElementById("pF"+i);let x=el.type==="checkbox"?(el.checked?"O":""):el.value.trim();
+    if(isMoney(c)&&x){const n=moneyOf(x);if(!isNaN(n))x=String(n);}
+    if(x)v[i]=x;});
+  if(!Object.keys(v).some(i=>T.cols[i]!=="NO")){toast("내용을 입력해주세요.");return;}
+  const id=edId||"p"+uid();
+  try{
+    if(edId)await F.api.update(pref(k+"/"+id),{v,at:F.api.serverTimestamp(),by:who()});
+    else await F.api.set(pref(k+"/"+id),{o:nextO(k),v,at:F.api.serverTimestamp(),by:who()});
+    closeEd();toast(edId?"수정했습니다.":"추가했습니다.");
+  }catch(e){console.error(e);toast(failMsg("저장하지 못했습니다.",e));}
+}
+async function delEd(){
+  if(!edId)return;
+  if(!(await uiConfirm("이 행을 영구 삭제할까요? 되돌릴 수 없습니다.",{ok:"삭제",danger:true})))return;
+  try{await FBX.api.remove(pref(S.tab+"/"+edId));closeEd();toast("삭제했습니다.");}catch(e){console.error(e);toast(failMsg("삭제하지 못했습니다.",e));}
+}
+
+/* ---------- 엑셀 불러오기: 시트 이름으로 탭을 찾아 그 탭을 엑셀 내용으로 바꾼다 ---------- */
+const XLSX_URL="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js";let xP=null;
+const loadX=()=>window.XLSX?Promise.resolve(window.XLSX):(xP=xP||new Promise((res,rej)=>{const s=document.createElement("script");s.src=XLSX_URL;s.onload=()=>res(window.XLSX);s.onerror=()=>{xP=null;rej(new Error("엑셀 읽기 도구를 불러오지 못했습니다. 인터넷 연결을 확인해주세요."));};document.head.appendChild(s);}));
+const cellText=(c,col)=>{
+  if(c instanceof Date){const d=new Date(c.getTime()+30000);return isoOf(d);}   /* 엑셀 날짜가 자정 몇 초 전으로 읽히는 경우 대비 */
+  let s=String(c??"").trim();
+  if(isDate(col))return dateOf(s)&&/^\s*20\d{2}[-./]\d{1,2}[-./]\d{1,2}\s*$/.test(s)?dateOf(s):s;
+  return s;};
+/* 시트(행×칸) → 줄 목록. 제목이 없는 칸에 적힌 값은 마지막 칸(비고)에 붙인다. 내용 없이 NO만 있는 줄은 뺀다. */
+function rowsFromSheet(T,grid){
+  const hdr=(grid[0]||[]).map(h=>String(h??"").trim()),idx=T.cols.map(c=>hdr.indexOf(c)),out=[];
+  if(idx.filter(i=>i>=0).length<Math.min(3,T.cols.length))return null;
+  const used=new Set(idx),last=T.cols.length-1;
+  for(const row of grid.slice(1)){
+    const v={};T.cols.forEach((c,j)=>{if(idx[j]<0)return;const x=cellText(row[idx[j]],c);if(x)v[j]=x;});
+    const extra=row.map((x,i)=>used.has(i)?"":cellText(x,"")).filter(Boolean);
+    if(extra.length)v[last]=[v[last],...extra].filter(Boolean).join(" ");
+    if(!Object.keys(v).some(j=>T.cols[j]!=="NO"))continue;
+    out.push(v);
+  }
+  return out;
+}
+console.assert((()=>{const r=rowsFromSheet(TAB("sbn"),[["날짜","주문번호","등록자","주문자명","채널","비고"],["2026.12.15","WE1","가","홍길동","전화주문","",""],["2026.12.15","WE2","가","김철수","기타","","회수 完"],["","","","","",""]]);
+  return r.length===2&&r[0][0]==="2026-12-15"&&r[1][5]==="회수 完"&&!r[0][5];})(),"입금확인·계산서 시트 읽기 자가 점검 실패");
+function importFile(){
+  const f=document.createElement("input");f.type="file";f.accept=".xlsx,.xls";
+  f.onchange=async()=>{const file=f.files[0];if(!file)return;
+    try{
+      const X=await loadX(),wb=X.read(new Uint8Array(await file.arrayBuffer()),{type:"array",cellDates:true});
+      const key=s=>String(s).replace(/\s/g,"");const found=[];
+      for(const T of TABS){const nm=wb.SheetNames.find(n=>key(n)===key(T.sheet));if(!nm)continue;
+        const rows=rowsFromSheet(T,X.utils.sheet_to_json(wb.Sheets[nm],{header:1,raw:true,defval:""}));if(rows)found.push({T,rows});}
+      if(!found.length){toast("이 파일에서 입금확인·계산서발행·특판·사방넷주문번호사용내역 시트를 찾지 못했습니다.");return;}
+      const had=found.filter(x=>rowsOf(x.T.k).length);
+      if(!(await uiConfirm(`엑셀 내용을 불러올까요?\n${found.map(x=>`${x.T.sheet} ${x.rows.length.toLocaleString()}건`).join(" · ")}${had.length?`\n${had.map(x=>x.T.sheet).join("·")} 탭의 지금 내용은 엑셀 내용으로 바뀝니다.`:""}`,{ok:"불러오기"})))return;
+      const F=fb();if(!F)return;
+      for(const {T,rows} of found){const obj={},t=Date.now().toString(36);rows.forEach((v,i)=>{obj["x"+t+"_"+i]={o:i+1,v,by:who()};});await F.api.set(pref(T.k),obj);}
+      S.limit=PAGE;toast("엑셀 내용을 불러왔습니다.");
+    }catch(e){console.error(e);toast(failMsg(e.message||"불러오지 못했습니다.",e));}};
+  f.click();
+}
+
+/* ---------- 캡쳐로 입금확인 (OCR) ---------- */
+const TESS_URL="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js";let tP=null,wP=null,onPct=null;
+const loadTess=()=>window.Tesseract?Promise.resolve(window.Tesseract):(tP=tP||new Promise((res,rej)=>{const s=document.createElement("script");s.src=TESS_URL;s.onload=()=>res(window.Tesseract);s.onerror=()=>{tP=null;rej(new Error("글자 인식 도구를 불러오지 못했습니다. 인터넷 연결을 확인해주세요."));};document.head.appendChild(s);}));
+const worker=()=>wP=wP||loadTess().then(T=>T.createWorker(["kor","eng"],1,{logger:m=>{if(m.status==="recognizing text"&&onPct)onPct(m.progress);}})).catch(e=>{wP=null;throw e;});
+/* 낱말(글자·상자) → 줄. 표 칸이 따로 읽혀도 같은 높이의 낱말을 한 줄로 묶는다. */
+function rowsOfWords(ws){
+  const hs=ws.map(w=>w.y1-w.y0).sort((a,b)=>a-b),h=hs[hs.length>>1]||10,rows=[];
+  for(const w of [...ws].sort((a,b)=>(a.y0+a.y1)-(b.y0+b.y1))){const cy=(w.y0+w.y1)/2,r=rows[rows.length-1];
+    if(r&&Math.abs(cy-r.cy)<h*.6){r.w.push(w);r.cy=(r.cy*(r.w.length-1)+cy)/r.w.length;}else rows.push({cy,w:[w]});}
+  rows.forEach(r=>r.w.sort((a,b)=>a.x0-b.x0));return rows.map(r=>r.w);
+}
+const AMT_H=/^(입금액|입금금액|입금|맡기신금액|받으신금액|입금\(원\)|입금액\(원\))$/,MEMO_H=/^적요$/,MEMO_H2=/^(기재내용|내용|거래내용|보낸분|보낸사람|입금자|입금자명|받는분)$/;
+const tidy=s=>s.replace(/[|¦_~`'"“”‘’]/g," ").replace(/(?<=[가-힣])\s+(?=[가-힣])/g,"").replace(/\s+/g," ").trim();
+const MONEY_RE=/\d{1,3}(?:[,.]\d{3})+|\d{4,}/;
+const amtOf=s=>{const m=String(s).replace(/\s/g,"").match(MONEY_RE);return m?Number(m[0].replace(/[,.]/g,"")):0;};
+/* 제목 줄(적요·입금액)을 찾아 그 아래 줄마다 두 칸만 뽑는다. 제목 줄이 없으면 줄마다 금액 하나와 글자를 뽑는다. */
+function parseBank(words){
+  const rows=rowsOfWords(words.filter(w=>w.t.trim()));
+  const cellsOf=r=>{const c=[];for(const w of r){const l=c[c.length-1],gap=(w.y1-w.y0)*.8;if(l&&w.x0-l.x1<gap){l.t+=w.t;l.x1=w.x1;}else c.push({t:w.t,x0:w.x0,x1:w.x1});}return c;};
+  let hi=-1,cols=null,ai=-1,mi=-1;
+  for(let i=0;i<rows.length&&hi<0;i++){const c=cellsOf(rows[i]).map(x=>({...x,t:x.t.replace(/\s/g,"")}));
+    const a=c.findIndex(x=>AMT_H.test(x.t));let m=c.findIndex(x=>MEMO_H.test(x.t));if(m<0)m=c.findIndex(x=>MEMO_H2.test(x.t));
+    if(a>=0&&m>=0){hi=i;cols=c;ai=a;mi=m;}}
+  const out=[];
+  if(hi>=0){
+    const cx=cols.map(c=>(c.x0+c.x1)/2),edge=cx.map((x,i)=>i?(cx[i-1]+x)/2:-Infinity);
+    const colOf=w=>{const x=(w.x0+w.x1)/2;let k=0;for(let i=0;i<edge.length;i++)if(x>=edge[i])k=i;return k;};
+    for(const r of rows.slice(hi+1)){const memo=tidy(r.filter(w=>colOf(w)===mi).map(w=>w.t).join(" ")),amt=amtOf(r.filter(w=>colOf(w)===ai).map(w=>w.t).join(""));
+      if(amt>0)out.push({memo,amt});}
+  }else{
+    for(const r of rows){const t=r.map(w=>w.t).join(" "),amt=amtOf(t);if(!amt)continue;
+      const memo=tidy(r.filter(w=>/[가-힣A-Za-z]/.test(w.t)&&!/\d{2}[:.]\d{2}/.test(w.t)).map(w=>w.t).join(" "));out.push({memo,amt});}
+  }
+  return {lines:out,head:hi>=0};
+}
+console.assert((()=>{const W=(t,x0,x1,y)=>({t,x0,x1,y0:y,y1:y+14});
+  const ws=[W("거래일시",10,80,10),W("적요",150,190,10),W("출금액",300,350,10),W("입금액",420,470,10),W("잔액",560,600,10),
+    W("2026.12.15",10,90,40),W("홍",140,152,41),W("길동",154,180,40),W("50,000",420,470,40),W("1,250,000",540,610,40),
+    W("2026.12.15",10,90,70),W("관리비",150,200,70),W("30,000",300,350,70),W("1,200,000",540,610,70),
+    W("2026.12.15",10,90,100),W("김철수",150,200,100),W("39,000",425,470,99),W("1,239,000",540,610,100)];
+  const r=parseBank(ws);return r.head&&r.lines.length===2&&r.lines[0].memo==="홍길동"&&r.lines[0].amt===50000&&r.lines[1].memo==="김철수"&&r.lines[1].amt===39000;})(),"OCR 적요·입금액 읽기 자가 점검 실패");
+
+let O=null;   /* {img, lines:[{id,memo,amt,on}], date, busy} */
+const DEP=TAB("dep").cols,DI={no:DEP.indexOf("NO"),date:DEP.indexOf("날짜"),name:DEP.indexOf("입금자명"),amt:DEP.indexOf("입금액"),pd:DEP.indexOf("입금날짜"),ok:DEP.indexOf("입금확인")};
+/* 줄 하나를 채우면 어떻게 되는지: 입금확인이 빈 요청 줄(같은 금액·이름) → 그 줄 확인 / 같은 날 이미 확인된 같은 줄 → 이미 있음 / 그 밖 → 새 줄 */
+function planOf(l,taken){
+  const amt=moneyOf(l.amt),nm=nameKey(l.memo);
+  if(!(amt>0)||!nm)return {k:"bad"};
+  let dup=null;
+  for(const r of rowsOf("dep")){
+    if(moneyOf(r.v[DI.amt])!==amt)continue;const rn=nameKey(r.v[DI.name]);if(!rn||!(nm.includes(rn)||rn.includes(nm)))continue;
+    if(!String(r.v[DI.ok]||"").trim()){if(!taken||!taken.has(r.id))return {k:"match",r};}
+    else if(String(r.v[DI.pd]||"")===O.date&&!dup)dup=r;}
+  return dup?{k:"dup",r:dup}:{k:"new"};
+}
+const planTxt=p=>p.k==="match"?`요청 NO ${esc(p.r.v[DI.no]||"")} 확인`:p.k==="dup"?`이미 있음 (NO ${esc(p.r.v[DI.no]||"")})`:p.k==="new"?"새 줄 추가":"적요·금액 필요";
+function openOcr(){
+  closeOcr();O={img:null,lines:[],date:todayIso(),busy:false};
+  const w=document.createElement("div");w.className="v-modal-wrap";w.id="pOcr";
+  w.innerHTML=`<div class="v-modal p-modal p-wide" role="dialog" aria-modal="true" aria-label="캡쳐로 입금확인"><div class="v-title-row"><h2 class="v-h2" style="margin:0">캡쳐로 입금확인</h2></div>
+  <div class="p-drop" id="pDrop" tabindex="0"><span>은행 거래내역 캡쳐를 붙여넣기(Ctrl+V)하거나 끌어다 놓으세요</span><button type="button" class="v-btn" data-act="ocr-pick">이미지 선택</button></div>
+  <div class="p-stat" id="pStat" aria-live="polite"></div>
+  <div class="p-row"><label for="pDate">입금날짜</label><input type="date" id="pDate" value="${O.date}"></div>
+  <div id="pLines"></div>
+  <div class="p-foot"><button type="button" class="v-btn" data-act="ocr-line" style="margin-right:auto">줄 추가</button><button type="button" class="v-btn" data-act="ocr-close">취소</button><button type="button" class="v-btn primary" data-act="ocr-fill" id="pFill">입금확인에 채우기</button></div></div>`;
+  root.appendChild(w);
+  const d=w.querySelector("#pDrop");d.focus();
+  d.addEventListener("dragover",e=>{e.preventDefault();d.classList.add("on");});
+  d.addEventListener("dragleave",()=>d.classList.remove("on"));
+  d.addEventListener("drop",e=>{e.preventDefault();d.classList.remove("on");const f=[...e.dataTransfer.files].find(x=>x.type.startsWith("image/"));if(f)ocrImage(f);});
+  drawLines();
+}
+function closeOcr(){document.getElementById("pOcr")?.remove();O=null;onPct=null;}
+function drawLines(){
+  const el=document.getElementById("pLines");if(!el||!O)return;
+  el.innerHTML=O.lines.length?`<div class="p-ocr-tbl"><table><thead><tr><th style="width:34px"><input type="checkbox" data-act="ocr-all" aria-label="모두 고르기"${O.lines.every(l=>l.on)?" checked":""}></th><th>적요</th><th style="width:150px">입금액</th><th style="width:170px">입금확인에</th><th style="width:30px"></th></tr></thead><tbody>${
+    O.lines.map(l=>`<tr data-l="${l.id}"><td><input type="checkbox" class="p-on" aria-label="고르기"${l.on?" checked":""}></td><td><input type="text" class="p-memo" value="${esc(l.memo)}" aria-label="적요"></td><td><input type="text" class="p-amt" inputmode="numeric" value="${esc(l.amt?Number(moneyOf(l.amt)||0).toLocaleString():"")}" aria-label="입금액"></td><td class="p-plan"></td><td><button type="button" class="p-x" data-act="ocr-del" aria-label="줄 지우기">×</button></td></tr>`).join("")}</tbody></table></div>`:"";
+  drawOcrPlans();
+}
+function drawOcrPlans(){
+  if(!O)return;const taken=new Set();let n=0;
+  for(const l of O.lines){const p=planOf(l,taken);if(p.k==="match")taken.add(p.r.id);l.plan=p;if(l.on&&(p.k==="match"||p.k==="new"))n++;
+    const td=document.querySelector(`#pOcr tr[data-l="${l.id}"] .p-plan`);if(td){td.innerHTML=planTxt(p);td.className="p-plan"+(p.k==="match"?" m":p.k==="dup"||p.k==="bad"?" d":"");}}
+  const b=document.getElementById("pFill");if(b){b.textContent=n?`입금확인에 채우기 (${n}건)`:"입금확인에 채우기";b.disabled=!n||O.busy;}
+}
+async function ocrImage(file){
+  if(!O||O.busy)return;O.busy=true;
+  const stat=document.getElementById("pStat"),drop=document.getElementById("pDrop"),url=URL.createObjectURL(file);
+  drop.innerHTML=`<img src="${url}" alt="붙여넣은 캡쳐">`;stat.textContent="글자 인식 도구를 불러오는 중…";drawOcrPlans();
+  try{
+    const img=await new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=()=>rej(new Error("이미지를 열지 못했습니다."));i.src=url;});
+    /* 작은 캡쳐는 2배로 키우고 흑백으로: 한글 인식이 훨씬 낫다 */
+    const s=Math.max(1,Math.min(2.5,1600/img.naturalWidth)),cv=document.createElement("canvas");cv.width=Math.round(img.naturalWidth*s);cv.height=Math.round(img.naturalHeight*s);
+    const g=cv.getContext("2d");g.filter="grayscale(1)";g.imageSmoothingQuality="high";g.drawImage(img,0,0,cv.width,cv.height);
+    const wk=await worker();onPct=p=>{if(stat)stat.textContent=`글자 읽는 중… ${Math.round(p*100)}%`;};
+    const r=await wk.recognize(cv,{},{blocks:true});
+    const ws=[];for(const b of r.data.blocks||[])for(const p of b.paragraphs)for(const l of p.lines)for(const w of l.words)ws.push({t:w.text,x0:w.bbox.x0,x1:w.bbox.x1,y0:w.bbox.y0,y1:w.bbox.y1});
+    const res=parseBank(ws);if(!O)return;
+    const add=res.lines.map(x=>({id:uid(),memo:x.memo,amt:String(x.amt),on:true}));
+    O.lines.push(...add);drawLines();
+    O.lines.forEach(l=>{if(add.includes(l)&&l.plan&&l.plan.k==="dup")l.on=false;});drawLines();
+    stat.textContent=add.length?`${add.length}줄을 읽었습니다${res.head?"":" (적요·입금액 제목 줄을 못 찾아 줄마다 금액과 글자를 뽑았습니다)"}. 틀린 글자는 고쳐서 채우세요.`:"적요·입금액을 찾지 못했습니다. '줄 추가'로 직접 입력할 수 있습니다.";
+  }catch(e){console.error(e);if(stat)stat.textContent=e.message||"글자를 읽지 못했습니다.";}
+  finally{if(O){O.busy=false;drawOcrPlans();}onPct=null;}
+}
+async function fillOcr(){
+  const F=fb();if(!F||!O)return;drawOcrPlans();
+  const pick=O.lines.filter(l=>l.on&&l.plan&&(l.plan.k==="match"||l.plan.k==="new"));if(!pick.length)return;
+  const ups={},by=who(),at=F.api.serverTimestamp();let no=Number(nextNo("dep"))||1,o=nextO("dep"),m=0,n=0;
+  for(const l of pick){const amt=String(moneyOf(l.amt));
+    if(l.plan.k==="match"){const id=l.plan.r.id;ups[`dep/${id}/v/${DI.pd}`]=O.date;ups[`dep/${id}/v/${DI.ok}`]="O";ups[`dep/${id}/at`]=at;ups[`dep/${id}/by`]=by;m++;}
+    else{const v={[DI.no]:String(no++),[DI.date]:O.date,[DI.name]:l.memo.trim(),[DI.amt]:amt,[DI.pd]:O.date,[DI.ok]:"O"};ups[`dep/p${uid()}`]={o:o++,v,at,by};n++;}}
+  try{await F.api.update(pref(""),ups);closeOcr();S.tab="dep";S.q="";S.limit=PAGE;const q=document.getElementById("pSearch");if(q)q.value="";draw();
+    toast(`입금확인 ${m+n}건을 채웠습니다.${m?` 요청 확인 ${m}건`:""}${n?` · 새 줄 ${n}건`:""}`);}
+  catch(e){console.error(e);toast(failMsg("저장하지 못했습니다.",e));}
+}
+
+/* ---------- 이벤트 ---------- */
+let downOn=null;
+function onInput(e){
+  const t=e.target;
+  if(t.id==="pSearch"){if(S.q!==t.value){S.q=t.value;S.limit=PAGE;draw();}return;}
+  if(!O)return;
+  if(t.id==="pDate"){O.date=t.value||todayIso();drawOcrPlans();return;}
+  const tr=t.closest("tr[data-l]");if(!tr)return;const l=O.lines.find(x=>x.id===tr.dataset.l);if(!l)return;
+  if(t.classList.contains("p-on"))l.on=t.checked;else if(t.classList.contains("p-memo"))l.memo=t.value;else if(t.classList.contains("p-amt"))l.amt=t.value;
+  drawOcrPlans();
+}
+function onClick(e){
+  if((e.target.id==="pEd"||e.target.id==="pOcr")&&e.target===downOn){e.target.id==="pEd"?closeEd():closeOcr();return;}
+  const el=e.target.closest("[data-act]");if(!el)return;
+  switch(el.dataset.act){
+    case "tab":S.tab=el.dataset.v;S.limit=PAGE;draw();break;
+    case "more":S.limit+=PAGE;draw();break;
+    case "edit":if(!getSelection().toString())openEd(el.dataset.v);break;
+    case "add":openEd(null);break;
+    case "ed-close":closeEd();break;
+    case "ed-save":saveEd();break;
+    case "ed-del":delEd();break;
+    case "import":importFile();break;
+    case "ocr":openOcr();break;
+    case "ocr-close":closeOcr();break;
+    case "ocr-pick":{const f=document.createElement("input");f.type="file";f.accept="image/*";f.onchange=()=>{if(f.files[0])ocrImage(f.files[0]);};f.click();}break;
+    case "ocr-line":if(O){const l={id:uid(),memo:"",amt:"",on:true};O.lines.push(l);drawLines();document.querySelector(`#pOcr tr[data-l="${l.id}"] .p-memo`)?.focus();}break;
+    case "ocr-del":if(O){const id=el.closest("tr").dataset.l;O.lines=O.lines.filter(x=>x.id!==id);drawLines();}break;
+    case "ocr-all":if(O){O.lines.forEach(l=>l.on=el.checked);drawLines();}break;
+    case "ocr-fill":fillOcr();break;
+  }
+}
+
+/* ---------- 열기·닫기 ---------- */
+function open(){
+  if(!fb()){toast("서버에 연결되는 중입니다. 잠시 후 다시 눌러주세요.");return;}
+  if(!root)build();
+  start();
+  if(typeof closeCatalog==="function")closeCatalog();
+  if(typeof closePhone==="function")closePhone();
+  root.classList.add("on");root.focus({preventScroll:true});window.scrollTo(0,0);draw();
+  if(typeof syncSideMenu==="function")syncSideMenu();
+}
+function close(){
+  if(!root||!root.classList.contains("on"))return;
+  closeEd();closeOcr();root.classList.remove("on");
+  if(typeof syncSideMenu==="function")syncSideMenu();
+}
+document.getElementById("openPayBtn").addEventListener("click",open);
+})();
+</script>
 <script id="pickerScript">
 /* ===== 선택칸·날짜칸: 브라우저 기본 목록·달력 대신 직접 그린 드롭다운과 달력을 띄운다.
    대상은 홈·VOC·반품 화면의 select.v-filter / select.r-pick / input.v-filter[type=date].
@@ -14678,7 +15084,7 @@ window.addEventListener("keydown",e=>{
   /* Ctrl+F: 브라우저 찾기 대신 지금 보이는 화면의 검색창으로. 한글 입력 상태에서도 되게 키 위치로 본다. */
   /* 확인 창·붙여넣기 창이 떠 있으면 뒤 화면 검색창으로 옮기지 않는다 */
   if((e.ctrlKey||e.metaKey)&&!e.altKey&&!e.shiftKey&&e.code==="KeyF"&&!document.querySelector(".ui-dlg-wrap,#rPaste,.v-modal-wrap")){
-    const s=cp.hidden?["wizSearch","catSearch","poSearch","rSearch","vBoardSearch","vSearch","hQ","search","xtMemoQ","xtSnipQ"].map(id=>document.getElementById(id)).find(x=>x&&(x.checkVisibility?x.checkVisibility({checkVisibilityCSS:true}):x.getClientRects().length)):cpQ;
+    const s=cp.hidden?["wizSearch","catSearch","poSearch","rSearch","pSearch","vBoardSearch","vSearch","hQ","search","xtMemoQ","xtSnipQ"].map(id=>document.getElementById(id)).find(x=>x&&(x.checkVisibility?x.checkVisibility({checkVisibilityCSS:true}):x.getClientRects().length)):cpQ;
     if(s){e.preventDefault();e.stopImmediatePropagation();s.focus();s.select();return;}
     /* 검색창이 없는 화면(대시보드 등)에서도 Ctrl+F = 통합 검색 창 */
     e.preventDefault();e.stopImmediatePropagation();openCp();return;
@@ -15506,7 +15912,7 @@ addEventListener("scroll",hide,true);
 /* 2) 카드 → 18px 모서리 + 옅은 그림자 */
 :root{--card-sh:0 0 0 .5px rgba(0,0,0,.06),0 2px 10px rgba(0,0,0,.05)}
 :root[data-theme="dark"]{--card-sh:0 0 0 .5px rgba(255,255,255,.08),0 2px 10px rgba(0,0,0,.35)}
-#homeApp .h-tile,#homeApp .dp-strip,#homeApp .dp-tile,.pcat,.po-card,.content>#vocApp .v-table-wrap,.content>#retApp .v-table-wrap,.content>#crmApp .v-table-wrap{border-radius:18px!important;box-shadow:var(--card-sh)!important}
+#homeApp .h-tile,#homeApp .dp-strip,#homeApp .dp-tile,.pcat,.po-card,.content>#vocApp .v-table-wrap,.content>#retApp .v-table-wrap,.content>#crmApp .v-table-wrap,.content>#payApp .v-table-wrap{border-radius:18px!important;box-shadow:var(--card-sh)!important}
 .po-card{border-color:transparent!important}
 .pcard{border-radius:16px!important}
 .faq.manual-card,.faq{border-radius:16px!important}
@@ -15526,12 +15932,12 @@ addEventListener("scroll",hide,true);
    각 화면의 필터·선택은 원래 화면 상태(S)에 남아 있고, 여기서는 FAQ 카테고리·검색어만 기억해 되돌린다.
    탭 목록은 이 브라우저에 저장(webiom_tabs_v1)해 새로고침해도 남는다. */
 (()=>{
-const TABS=[["home","homeNavBtn","홈"],["faq","homeBtn","FAQ"],["cat","openCatalogBtn","제품정보"],["po","openPhoneBtn","전화주문 가격표"],["ret","openReturnBtn","반품 관리"],["voc","openVocBtn","VOC"],["crm","openCrmBtn","CRM 관리"]];
+const TABS=[["home","homeNavBtn","홈"],["faq","homeBtn","FAQ"],["cat","openCatalogBtn","제품정보"],["po","openPhoneBtn","전화주문 가격표"],["ret","openReturnBtn","반품 관리"],["voc","openVocBtn","VOC"],["crm","openCrmBtn","CRM 관리"],["pay","openPayBtn","입금확인·계산서"]];
 const BY=Object.fromEntries(TABS.map(t=>[t[0],t])),KEY="webiom_tabs_v1";
 const content=document.querySelector(".content");if(!content)return;
 const on=id=>!!document.getElementById(id)?.classList.contains("on");
 /* 지금 보이는 화면: syncSideMenu와 같은 기준 */
-const current=()=>on("catModal")?"cat":on("poModal")?"po":on("retApp")?"ret":on("homeApp")?"home":on("vocApp")?"voc":on("crmApp")?"crm":"faq";
+const current=()=>on("catModal")?"cat":on("poModal")?"po":on("retApp")?"ret":on("homeApp")?"home":on("vocApp")?"voc":on("crmApp")?"crm":on("payApp")?"pay":"faq";
 let open=[];try{open=JSON.parse(localStorage.getItem(KEY)||"[]").filter(k=>BY[k]);}catch(_){}
 let cur=current();const faqState={};
 if(!open.includes(cur))open.push(cur);
@@ -15561,15 +15967,15 @@ function settle(){
   draw();
 }
 let t=0;const mo=new MutationObserver(()=>{cancelAnimationFrame(t);t=requestAnimationFrame(settle);});
-for(const id of ["catModal","poModal","retApp","homeApp","vocApp","crmApp"]){const el=document.getElementById(id);if(el)mo.observe(el,{attributes:true,attributeFilter:["class"]});}
+for(const id of ["catModal","poModal","retApp","homeApp","vocApp","crmApp","payApp"]){const el=document.getElementById(id);if(el)mo.observe(el,{attributes:true,attributeFilter:["class"]});}
 /* 뒤에 만들어지는 화면(#retApp 등)도 잡는다 */
-new MutationObserver(()=>{for(const id of ["retApp","homeApp","vocApp","crmApp"]){const el=document.getElementById(id);if(el&&!el._tabObs){el._tabObs=1;mo.observe(el,{attributes:true,attributeFilter:["class"]});}}}).observe(content,{childList:true});
+new MutationObserver(()=>{for(const id of ["retApp","homeApp","vocApp","crmApp","payApp"]){const el=document.getElementById(id);if(el&&!el._tabObs){el._tabObs=1;mo.observe(el,{attributes:true,attributeFilter:["class"]});}}}).observe(content,{childList:true});
 /* 닫은 탭은 다시 열 때 처음 화면(전체·필터 없음)으로 연다: 크롬에서 탭을 닫았다 새로 여는 것과 같게 */
 const RESET={
   faq:()=>{delete faqState.cat;delete faqState.q;activeCat="ALL";searchEl.value="";writeIds(CAT_GROUP_KEY,[]);renderCats();},
   cat:()=>{catState.cat="ALL";catState.q="";catSearch.value="";},
   po:()=>{poState.cat="ALL";poState.q="";poSearch.value="";},
-  voc:()=>window.vocReset?.(),ret:()=>window.retReset?.(),crm:()=>window.crmReset?.()
+  voc:()=>window.vocReset?.(),ret:()=>window.retReset?.(),crm:()=>window.crmReset?.(),pay:()=>window.payReset?.()
 };
 function closeTab(k){
   const i=open.indexOf(k);if(i<0)return;
@@ -15605,7 +16011,7 @@ bar.addEventListener("drop",e=>{if(drag)e.preventDefault();});
 bar.addEventListener("dragend",()=>{if(!drag)return;drag=null;open=[...bar.children].map(x=>x.dataset.k);draw();});
 /* Ctrl+W 대신 Ctrl+Shift+W? 브라우저 단축키와 겹치므로 단축키는 두지 않는다 */
 draw();
-console.assert(["home","faq","cat","po","ret","voc","crm"].every(k=>BY[k]&&document.getElementById(BY[k][1])),"탭: 왼쪽 메뉴 버튼을 찾지 못함");
+console.assert(["home","faq","cat","po","ret","voc","crm","pay"].every(k=>BY[k]&&document.getElementById(BY[k][1])),"탭: 왼쪽 메뉴 버튼을 찾지 못함");
 })();
 </script>
 <style id="tabsStyle">
@@ -15627,7 +16033,7 @@ console.assert(["home","faq","cat","po","ret","voc","crm"].every(k=>BY[k]&&docum
 .tab-x svg{width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
 .tab-x:hover{opacity:1;background:var(--fill-2,rgba(0,0,0,.08))}
 /* 화면 높이에 맞춘 화면들은 탭 줄만큼 줄이고, FAQ 머리 줄은 탭 줄 아래에 붙는다 */
-.content>:is(#vocApp,#retApp,#crmApp,#homeApp){height:calc(100vh - var(--tabs-h))!important}
+.content>:is(#vocApp,#retApp,#crmApp,#payApp,#homeApp){height:calc(100vh - var(--tabs-h))!important}
 .content>.topbar{top:var(--tabs-h)!important}
 .content>.bigm .bigm-panel{top:var(--tabs-h)!important;height:calc(100vh - var(--tabs-h))!important}
 .v-table-wrap{max-height:calc(100vh - 310px - var(--tabs-h))}
