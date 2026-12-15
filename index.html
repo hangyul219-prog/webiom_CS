@@ -3540,7 +3540,7 @@ document.addEventListener("click",e=>{if(!B.classList.contains("side-peek")||e.t
     <button class="side-link" id="openReturnBtn" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg>반품 관리</button>
     <button class="side-link" id="openVocBtn" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12Z"/><path d="M12 8v4M12 15.5v.5"/></svg>VOC</button>
     <button class="side-link" id="openCrmBtn" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H8l-4 4Z"/><path d="M8 9h8M8 12.5h5"/></svg>CRM 관리</button>
-    <button class="side-link" id="openPayBtn" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6.5 9.5v5M17.5 9.5v5"/></svg>입금확인·계산서</button>
+    <button class="side-link" id="openPayBtn" type="button" hidden style="display:none"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6.5 9.5v5M17.5 9.5v5"/></svg>입금확인·계산서</button>
     </nav>
     <div class="side-label" id="sideLabel">FAQ 카테고리</div>
     <nav class="cats" id="cats"></nav>
@@ -12376,11 +12376,12 @@ function start(){
   const offs=[F.api.onChildAdded(r,put,fail),F.api.onChildChanged(r,put,fail),F.api.onChildRemoved(r,s=>pend.set(s.key,null),fail),
     F.api.onValue(r,()=>{
       for(const [id,v] of pend){if(v)RAW.set(id,v);else RAW.delete(id);if(v&&v.date)items.set(id,noOrder(fillSeller({...v,id})));else items.delete(id);dirty.add(id);}
-      pend.clear();ver++;S.loaded=true;badge();draw();if(document.getElementById("rPaste"))preview();
+      pend.clear();ver++;S.loaded=true;badge();draw();warmCols();if(document.getElementById("rPaste"))preview();
     },fail)];
   const unPeer=F.api.onValue(rref("presence"),snap=>{const v=snap.val()||{};const p=Object.entries(v).filter(([k,x])=>k!==FBX.clientId&&x&&x.by&&!(srvNow()-x.at>PEER_TTL)).map(([,x])=>({...x,by:String(x.by),sel:arr(x.sel)}));
     /* 내 표시 갱신·살아 있음(at)만 바뀐 것은 다시 그리지 않는다(내 체크가 body 안에서 올라가며 다시 body를 부르지 않게) */
     const s=JSON.stringify(p.map(x=>[x.by,x.sel,x.n||0,x.act||null]));if(s===peerSig)return;peerSig=s;peers=p;peerDraw();},e=>console.error("returns presence sync failed",e));
+  startVoc();startCons();   /* VOC 연결·상담 RAW도 로그인하자마자 받아 둔다(반품 관리를 누를 때 받으면 도착할 때마다 2만 건을 다시 계산해 멈칫한다) */
   const unP=F.api.onValue(rref("options/picks"),snap=>{const v=snap.val();picks=(Array.isArray(v)?v:Object.values(v||{})).filter(s=>typeof s==="string"&&s);draw();},e=>console.error("returns picks sync failed",e));
   /* 로그아웃하면 구독을 끊고 화면의 자료를 지운다. */
   F.unsubs.push(()=>{offs.forEach(f=>f());unP();unPeer();leaveMe();peers=[];PM=new Map();peerSig="";picks=[];if(unV)unV();unV=null;if(unC)unC();unC=null;CONS=new Map();consIdx=new Map();S.started=false;S.loaded=false;S.sel.clear();S.open.clear();S.copy=null;S.pin=null;items=new Map();GM.clear();KOF.clear();dirty.clear();ver++;G=new Map();vocIdx=new Map();vocSig="";badge();if(root){close();main.innerHTML="";}});
@@ -12396,7 +12397,7 @@ function startVoc(){
       for(const k of new Set([o,...(ordBase(o)?[BASE+ordBase(o)]:[])])){if(!m.has(k))m.set(k,[]);m.get(k).push(x);}}
     /* VOC를 고쳐도 주문번호 연결이 그대로면 반품 화면을 다시 계산하지 않는다 */
     const sv=JSON.stringify([...m]);if(sv===vocSig)return;vocSig=sv;
-    vocIdx=m;draw();
+    vocIdx=m;draw();badge();
   },e=>console.error("returns voc link failed",e));
 }
 /* VOC 연결 기준. ① 주문번호가 같으면 연결. ② 꼬리(_1, _2, -001-001-001, 붙어 있는 001001·001001001)를 뗀 주문번호가 같고 고객명이 비슷하면 연결.
@@ -12418,7 +12419,7 @@ function startCons(){
   const F=fb();if(!F||unC)return;
   unC=F.api.onValue(rref("consult"),snap=>{const v=snap.val()||{},m=new Map();CONS=new Map(Object.entries(v));
     for(const [id,c] of CONS){const o=String(c&&c.o||"").trim();if(!o)continue;for(const k of new Set([o,...(ordBase(o)?[BASE+ordBase(o)]:[])])){if(!m.has(k))m.set(k,[]);m.get(k).push(id);}}
-    consIdx=m;draw();},e=>console.error("returns consult sync failed",e));
+    consIdx=m;draw();badge();},e=>console.error("returns consult sync failed",e));
 }
 const consOf=g=>{const out=new Set();
   for(const o of g.orders){if(!o)continue;for(const k of [o,BASE+ordBase(o)])for(const id of consIdx.get(k)||[])if(g.lines.some(l=>nameLike(l.customer,CONS.get(id).n)))out.add(id);}
@@ -12928,12 +12929,14 @@ function drawFilters(all){
 /* 열 폭: 탭(미처리·처리완료·전체)이 바뀌어도 같도록, 보이는 줄이 아니라 전체 반품에서 가장 긴 글자를 재서 정한다.
    반품일·경과·판매처·고객명·상품명·수량·주문번호·운송장은 고정, 남는 폭은 반품메모(약 1/3)와 처리결과가 나눠 쓴다. */
 /* 처리결과·사방넷 표시만 바뀌었을 때는(잰 열이 그대로라) 다시 재지 않는다. 줄 수나 VOC 연결이 바뀌면 다시 잰다. */
-let cwN=-1,cwV=null,cwBase=null;
+let cwN=-1,cwBase=null,warmed=false;
+/* 2만 건 글자 폭 재기(약 0.25초)를 로그인 뒤 한가할 때 미리 해 둔다. 반품 관리를 처음 누를 때 멈칫하지 않게. */
+const warmCols=()=>{if(warmed)return;warmed=true;(window.requestIdleCallback||(f=>setTimeout(f,500)))(()=>{try{if(!cwBase&&!S.err)colWidths(groups(),1000);}catch(e){console.error(e);}},{timeout:5000});};
 const cvx=document.createElement("canvas").getContext("2d");
 /* 잰 글자 폭은 글꼴이 새로 들어올 때까지 기억한다(반품이 한 건 늘 때마다 2만 건을 처음부터 다시 재지 않게) */
 const TWC=new Map(),DWC=new Map();let cvFont="";
 function colWidths(all,avail){
-  if(cwN!==items.size||cwV!==vocIdx||!cwBase){
+  if(cwN!==items.size||!cwBase){
     const fam=getComputedStyle(root||document.body).fontFamily,PAD=10;
     /* 같은 글자(같은 상품명·판매처 등)는 한 번만 잰다 */
     const tw=(s,size=13,wt=400)=>{const k=fam+"|"+size+"|"+wt+"|"+s;let v=TWC.get(k);if(v===undefined){const f=`${wt} ${size}px ${fam}`;if(cvFont!==f){cvx.font=f;cvFont=f;}v=cvx.measureText(String(s==null?"":s)).width;TWC.set(k,v);}return v;};
@@ -12941,15 +12944,18 @@ function colWidths(all,avail){
     const mx=(list,f)=>{const v=list.map(f).sort((a,b)=>a-b);return v.length?v[Math.floor((v.length-1)*.995)]:0;};
     const lines=all.flatMap(g=>g.lines);
     const seller=Math.min(130,mx(all,g=>{const [m,...s]=String(g.seller||"").split("_");return Math.max(tw(m,13,500),tw(s.join(" "),11.5));}));
-    const cust=Math.min(200,mx(all,g=>Math.max(tw(uniq(g.lines.map(l=>l.customer)).join(", ")),g.voc.length?48:0)));
+    const cust=Math.min(200,mx(all,g=>tw(uniq(g.lines.map(l=>l.customer)).join(", "))));
     /* 숫자는 칸 너비가 같은 글꼴(tabular)로 그려서 캔버스로는 좁게 재진다. 화면에 실제로 그려 잰다. */
     const dw=(s,size)=>{const dk=fam+"|"+size+"|"+s;if(DWC.has(dk))return DWC.get(dk);const sp=document.createElement("span");sp.style.cssText=`position:absolute;visibility:hidden;white-space:nowrap;font:400 ${size}px ${fam};font-variant-numeric:tabular-nums`;sp.textContent=s;(root||document.body).appendChild(sp);const w=sp.getBoundingClientRect().width;sp.remove();DWC.set(dk,w);return w;};
     const tl=mx(lines,l=>Math.max(String(l.retTrack||"").length,String(l.orgTrack||"").length+3));
     const trk=dw("0".repeat(tl),12);
     cwBase=[36,Math.ceil(dw("00.00.00",13)+22+PAD),Math.ceil(Math.max(seller,tw("판매처",12.5))+PAD),Math.ceil(Math.max(cust,tw("고객명",12.5))+PAD),
       Math.ceil(Math.min(320,mx(lines,l=>tw(l.product)))+PAD),Math.ceil(Math.max(mx(lines,l=>tw(l.qty,13,600)),tw("수량",12.5))+PAD),Math.ceil(dw("561006001907_1",12)+PAD+10),Math.ceil(trk+PAD)];
-    cwN=items.size;cwV=vocIdx;
+    cwN=items.size;
   }
+  /* 고객명 칸: 태그(상담이력·VOC)가 붙은 반품이 있으면 태그가 들어갈 만큼은 넓힌다(태그 연결이 바뀌어도 글자 폭을 다시 재지 않게 여기서 따로) */
+  let tag=0;for(const g of all){const w=(g.cons.length?74:0)+(g.voc.length?48:0)+(g.cons.length&&g.voc.length?4:0);if(w>tag)tag=w;}
+  if(tag+10>cwBase[3])cwBase=[...cwBase.slice(0,3),tag+10,...cwBase.slice(4)];
   const fixed=cwBase.reduce((a,b)=>a+b,0),rest=Math.max(0,avail-fixed),memo=Math.round(Math.min(340,Math.max(110,rest*.36)));
   return {cols:[...cwBase.slice(0,6),memo,...cwBase.slice(6),0],min:fixed+memo+200};
 }
@@ -12981,6 +12987,11 @@ async function importCons(rows){
   const by=who(),at=F.api.serverTimestamp(),ups={};for(const {id,...c} of fresh)ups["consult/"+id]={...c,by,at};
   try{await F.api.update(rref(),ups);toast(`상담 ${fresh.length.toLocaleString()}건을 넣었습니다.`);}catch(e){console.error(e);toast(failMsg("상담 RAW를 저장하지 못했습니다.",e));}
 }
+window.returnsAddConsult=async rows=>{
+  const F=fb();if(!F)throw new Error("서버에 연결되지 않았습니다.");
+  const r=consRows(rows);if(!r)return 0;const fresh=r.filter(c=>!CONS.has(c.id));if(!fresh.length)return 0;
+  const by=who(),at=F.api.serverTimestamp(),ups={};for(const {id,...c} of fresh)ups["consult/"+id]={...c,by,at};
+  await F.api.update(rref(),ups);return fresh.length;};
 function consFile(){const f=document.createElement("input");f.type="file";f.accept=".zip,.xlsx,.xls,.csv";
   f.onchange=async()=>{const x=f.files[0];if(!x)return;try{const t=await window.readTableFile(x);await importCons(t.rows);}catch(e){console.error(e);toast(e.message||"파일을 읽지 못했습니다.");}};f.click();}
 function openCons(ids){
@@ -15543,8 +15554,9 @@ function detect(rows){
   }
   if((f=findHead(rows,["상담시간","문의유형","유형","채널명"]))){
     const c=f.col,out=[];
-    for(const r of rows.slice(f.i+1)){const d=toISO(r[c("상담시간")]);if(!d)continue;out.push({d,t:String(r[c("유형")]||"").trim(),q:String(r[c("문의유형")]||"").trim(),ch:String(r[c("채널명")]||"").trim(),p:String(r[c("상품명")]||"").trim()});}
-    return {type:"crm",label:"상담내역",rows:out};
+    const ret=[rows[f.i]];
+    for(const r of rows.slice(f.i+1)){const d=toISO(r[c("상담시간")]);if(!d)continue;out.push({d,t:String(r[c("유형")]||"").trim(),q:String(r[c("문의유형")]||"").trim(),ch:String(r[c("채널명")]||"").trim(),p:String(r[c("상품명")]||"").trim()});if(H(r[c("문의유형")])==="반품문의")ret.push(r);}
+    return {type:"crm",label:"상담내역",rows:out,ret};
   }
   if((f=findHead(rows,["통화시작시간","통화시간","상담원"]))){
     const c=f.col,out=[];let skip=0;
@@ -15859,7 +15871,7 @@ function rangeOf(rows){const ds=rows.map(r=>r.d).sort();return ds.length?(ds[0]=
 function showFound(){
   const box=document.querySelector("#dpUp .dp-found");if(!box)return;
   box.innerHTML=found.map(f=>f.bad?`<div class="dp-f bad"><b>${esc(f.name)}</b><span>${esc(f.err||"어떤 자료인지 알아보지 못했습니다. 받은 파일 그대로인지 확인해 주세요.")}</span></div>`
-    :`<div class="dp-f"><b>${esc(f.label)}</b><span>${esc(f.name)} · ${num(f.rows.length)}건 · ${rangeOf(f.rows)}${f.type==="pg"||f.type==="bank"?" · 합계 "+won(f.rows.reduce((a,r)=>a+r.a,0)):""}${f.type==="call"&&f.skip?` · 연결 안 된 통화 ${num(f.skip)}건 제외`:""}${f.type==="bank"&&f.other?` · 전화주문 아닌 ${num(f.other)}건 제외`:""}${f.type==="ship"&&f.other?` · 일반주문 아닌 ${num(f.other)}건 제외`:""}${f.type==="bank"&&f.skip?` · 입금날짜 없는 ${num(f.skip)}건 제외`:""}${f.type==="crm"||f.type==="call"?" · 이 날짜들은 새 자료로 바뀝니다":f.type==="bank"?" · 이 날짜들의 입금은 새 자료로 바뀝니다(여기 없는 같은 날 입금은 지워짐)":""}</span></div>`).join("");
+    :`<div class="dp-f"><b>${esc(f.label)}</b><span>${esc(f.name)} · ${num(f.rows.length)}건 · ${rangeOf(f.rows)}${f.type==="pg"||f.type==="bank"?" · 합계 "+won(f.rows.reduce((a,r)=>a+r.a,0)):""}${f.type==="call"&&f.skip?` · 연결 안 된 통화 ${num(f.skip)}건 제외`:""}${f.type==="crm"&&f.ret&&f.ret.length>1?` · 반품문의 ${num(f.ret.length-1)}건은 반품 관리 상담 RAW에도 넣음`:""}${f.type==="bank"&&f.other?` · 전화주문 아닌 ${num(f.other)}건 제외`:""}${f.type==="ship"&&f.other?` · 일반주문 아닌 ${num(f.other)}건 제외`:""}${f.type==="bank"&&f.skip?` · 입금날짜 없는 ${num(f.skip)}건 제외`:""}${f.type==="crm"||f.type==="call"?" · 이 날짜들은 새 자료로 바뀝니다":f.type==="bank"?" · 이 날짜들의 입금은 새 자료로 바뀝니다(여기 없는 같은 날 입금은 지워짐)":""}</span></div>`).join("");
   const ok=document.querySelector("#dpUp [data-u=save]");if(ok)ok.disabled=!found.some(f=>!f.bad&&f.rows.length);
 }
 async function save(){
@@ -15879,6 +15891,10 @@ async function save(){
     }
     up["meta/updatedAt"]=api().serverTimestamp();up["meta/updatedBy"]=FBX.loginId||"";
     await api().update(ref(),up);
+    /* 반품문의 상담은 반품 관리 상담 RAW에도(이미 있는 상담은 건너뜀). 실패해도 운영통계 저장은 그대로 두고 알린다. */
+    for(const f of found)if(!f.bad&&f.type==="crm"&&f.ret&&f.ret.length>1&&window.returnsAddConsult){
+      try{const n=await window.returnsAddConsult(f.ret);done.push("반품 상담 RAW "+num(n)+"건 추가");}
+      catch(e){console.error(e);done.push("반품 상담 RAW는 저장하지 못함("+(e.message||"권한·연결 확인")+")");}}
     closeUpload();if(typeof showToast==="function")showToast("저장했습니다: "+done.join(", "));
     await load(true);render();
   }catch(e){console.error(e);if(ok){ok.disabled=false;ok.textContent="저장";}const box=document.querySelector("#dpUp .dp-found");if(box)box.insertAdjacentHTML("beforeend",`<div class="dp-f bad"><b>저장하지 못했습니다</b><span>${esc(e.message||"연결과 권한을 확인해 주세요.")}</span></div>`);}
@@ -16131,7 +16147,7 @@ addEventListener("scroll",hide,true);
    각 화면의 필터·선택은 원래 화면 상태(S)에 남아 있고, 여기서는 FAQ 카테고리·검색어만 기억해 되돌린다.
    탭 목록은 이 브라우저에 저장(webiom_tabs_v1)해 새로고침해도 남는다. */
 (()=>{
-const TABS=[["home","homeNavBtn","홈"],["faq","homeBtn","FAQ"],["cat","openCatalogBtn","제품정보"],["po","openPhoneBtn","전화주문 가격표"],["ret","openReturnBtn","반품 관리"],["voc","openVocBtn","VOC"],["crm","openCrmBtn","CRM 관리"],["pay","openPayBtn","입금확인·계산서"]];
+const TABS=[["home","homeNavBtn","홈"],["faq","homeBtn","FAQ"],["cat","openCatalogBtn","제품정보"],["po","openPhoneBtn","전화주문 가격표"],["ret","openReturnBtn","반품 관리"],["voc","openVocBtn","VOC"],["crm","openCrmBtn","CRM 관리"]];   /* 입금확인·계산서는 메뉴를 숨겼다(2026-12-15) */
 const BY=Object.fromEntries(TABS.map(t=>[t[0],t])),KEY="webiom_tabs_v1";
 const content=document.querySelector(".content");if(!content)return;
 const on=id=>!!document.getElementById(id)?.classList.contains("on");
@@ -16210,7 +16226,7 @@ bar.addEventListener("drop",e=>{if(drag)e.preventDefault();});
 bar.addEventListener("dragend",()=>{if(!drag)return;drag=null;open=[...bar.children].map(x=>x.dataset.k);draw();});
 /* Ctrl+W 대신 Ctrl+Shift+W? 브라우저 단축키와 겹치므로 단축키는 두지 않는다 */
 draw();
-console.assert(["home","faq","cat","po","ret","voc","crm","pay"].every(k=>BY[k]&&document.getElementById(BY[k][1])),"탭: 왼쪽 메뉴 버튼을 찾지 못함");
+console.assert(["home","faq","cat","po","ret","voc","crm"].every(k=>BY[k]&&document.getElementById(BY[k][1])),"탭: 왼쪽 메뉴 버튼을 찾지 못함");
 })();
 </script>
 <style id="tabsStyle">
