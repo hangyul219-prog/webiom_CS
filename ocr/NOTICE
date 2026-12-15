@@ -1,6 +1,0 @@
-PP-OCRv5 mobile recognition models (Korean and English)
-Copyright (c) PaddlePaddle Authors
-
-The original models, korean_PP-OCRv5_mobile_rec and en_PP-OCRv5_mobile_rec
-(https://github.com/PaddlePaddle/PaddleOCR), are licensed under the Apache
-License, Version 2.0. The files here are converted from them to ONNX.
