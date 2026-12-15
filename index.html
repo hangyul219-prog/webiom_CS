@@ -10414,6 +10414,10 @@ function scheduleImageRerender(){
   if(enhFb()) enhanceCloudStart();
 })();
 </script>
+<script>
+/* 엑셀 읽기·쓰기 도구(SheetJS): 여러 화면이 같이 쓰고, 처음 필요할 때 한 번만 불러온다 */
+window.loadXlsx=(()=>{let p=null;return ()=>window.XLSX?Promise.resolve(window.XLSX):(p=p||new Promise((res,rej)=>{const s=document.createElement("script");s.src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js";s.onload=()=>res(window.XLSX);s.onerror=()=>{p=null;s.remove();rej(new Error("엑셀 기능을 불러오지 못했습니다. 인터넷 연결을 확인해주세요."));};document.head.appendChild(s);}));})();
+</script>
 <script id="vocScript">
 /* ===== VOC 관리대장: 데이터는 FIREBASE_ROOT/voc 아래에 저장한다.
    items=건별 내용, images/thumbs=사진(필요할 때만 읽음), counter=번호 채번, options=드롭다운 목록 */
@@ -10439,7 +10443,6 @@ const STATUSES=["접수","처리중","보류","처리완료"],STATUS_TONE={"접�
 /* 장기 미처리 기준일은 옵션 관리에서 바꾼다. */
 const agedDays=()=>Math.max(1,Math.round(Number(options.agedDays)||7));
 const TONES=["red","blue","orange","yellow","purple","green","gray"];
-const XLSX_URL="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js";
 const ICON={
   filter:'<path d="M4 6h16M7 12h10M10 18h4"/>',table:'<path d="M4 5h16v14H4zM4 10h16M4 15h16M10 5v14"/>',board:'<path d="M4 5h6v14H4zM14 5h6v9h-6z"/>',chart:'<path d="M5 20V10M12 20V4M19 20v-7"/>',box:'<path d="M21 8 12 3 3 8v8l9 5 9-5ZM3 8l9 5 9-5M12 13v8"/>',store:'<path d="M4 9h16v11H4zM3 9l2-5h14l2 5M10 20v-6h4v6"/>',gear:'<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>',
   search:'<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',plus:'<path d="M12 5v14M5 12h14"/>',back:'<path d="M15 18l-6-6 6-6"/>',x:'<path d="M18 6 6 18M6 6l12 12"/>',down:'<path d="M12 4v11M7 11l5 5 5-5M5 20h14"/>',up:'<path d="M12 16V5M7 9l5-5 5 5M5 20h14"/>',trash:'<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',lock:'<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',img:'<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="m21 16-5-5-8 8"/>',
@@ -11517,12 +11520,7 @@ const XL_FIELD={"접수일":"receivedAt","처리완료일":"closedAt","클레임
 const XL_WIDTH=[10,12,12,18,18,40,20,30,12,14,8,10,12,10,10,12,15,20,10,10];
 /* 엑셀 한 행: VOC번호 + 양식 열 순서 그대로. 고객정보 보안처리가 켜져 있으면 고객명·연락처를 가린 채 내보낸다. */
 function xlRow(i){return [i.code||"",i.receivedAt||"",i.closedAt||"",i.catL||"",i.catS||"",i.detail||"",i.channel||"",(i.products||[]).join(", "),i.expiry||"",i.lot||"",i.qty??"",i.cost??"",i.fault||"",i.major?"Y":"",i.assignee||"",maskOn()?maskName(i.customer):(i.customer||""),maskOn()?maskPhone(i.phone):(i.phone||""),i.orderNo||"",i.resolution||""];}
-let xlsxPromise=null;
-function loadXlsx(){
-  if(window.XLSX)return Promise.resolve(window.XLSX);
-  if(!xlsxPromise)xlsxPromise=new Promise((res,rej)=>{const s=document.createElement("script");s.src=XLSX_URL;s.onload=()=>res(window.XLSX);s.onerror=()=>{xlsxPromise=null;rej(new Error("엑셀 기능을 불러오지 못했습니다."));};document.head.appendChild(s);});
-  return xlsxPromise;
-}
+const loadXlsx=()=>window.loadXlsx();
 /* 일괄등록 양식과 내보내기 파일은 같은 모양이다. 내보낸 파일을 고쳐 그대로 다시 올릴 수 있다. */
 function buildWorkbook(X,dataRows){
   const wb=X.utils.book_new(),c0=options.cats[0]||{name:"",subs:[]};
@@ -12259,7 +12257,6 @@ console.assert(NO_SB.test("네이버")&&NO_SB.test("쿠팡_로켓그로스")&&NO
 console.assert(HOMESHOP_LIST.every(isHomeshop)&&isHomeshop("NS홈쇼핑")&&isHomeshop(" 현대홈쇼핑 ")&&isHomeshop("GS홈쇼핑_센터")&&isHomeshop("현대홈쇼핑(신)")&&isHomeshop("CJ홈쇼핑_CJ센터")&&!isHomeshop("CJ온스타일_센터")&&!isHomeshop("GS shop")&&isHomeshop("NS홈쇼핑_CJ직배 ")&&!isHomeshop("CJ온스타일_센터")&&!isHomeshop("GSSHOP(센터)")&&!isHomeshop("NSS")&&!isHomeshop("SSG")&&!isHomeshop(""),"홈쇼핑 판별 자가 점검 실패");
 /* 미처리 경과일이 이 날수를 넘으면 빨갛게 표시한다. */
 const AGED=5,DAY=86400000,TODO_FROM="2026-09-17";
-const XLSX_URL="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js";
 /* 택배사 칸 글자로 조회 페이지를 고른다. 목록에 없는 택배사는 운송장을 누르면 복사만 한다. */
 const TRACK=[[/CJ|대한통운/i,"https://trace.cjlogistics.com/next/tracking.html?wblNo="],[/한진/,"https://www.hanjin.com/kor/CMS/DeliveryMgr/WaybillResult.do?mCode=MN038&schLang=KR&wblnumText2="],[/롯데/,"https://www.lotteglogis.com/home/reservation/tracking/linkView?InvNo="]];
 const trackUrl=(courier,no)=>{const t=TRACK.find(([re])=>re.test(courier||"")),d=String(no||"").replace(/\D/g,"");return t&&d?t[1]+d:"";};
@@ -13055,12 +13052,7 @@ function patchRows(tb,rows){
     if(d)for(const n of tr._more?[tr,tr._more]:[tr])n.animate([{transform:`translateY(${d}px)`},{transform:"none"}],{duration:180,easing:"cubic-bezier(.2,.7,.3,1)"});}
   keepPos(tb);
 }
-let xlsxP=null;
-function loadXlsx(){
-  if(window.XLSX)return Promise.resolve(window.XLSX);
-  if(!xlsxP)xlsxP=new Promise((res,rej)=>{const s=document.createElement("script");s.src=XLSX_URL;s.onload=()=>res(window.XLSX);s.onerror=()=>{xlsxP=null;rej(new Error("엑셀 기능을 불러오지 못했습니다."));};document.head.appendChild(s);});
-  return xlsxP;
-}
+const loadXlsx=()=>window.loadXlsx();
 /* 지금 보이는 탭·검색·필터 그대로 내보낸다. 앞 12열은 붙여넣기 양식과 같아 그대로 다시 붙여넣을 수 있다. */
 async function exportXlsx(){
   if(!cond.length){toast("내보낼 반품이 없습니다.");return;}
@@ -13596,9 +13588,7 @@ async function extract(){
   catch(e){console.error(e);toast("저장하지 못했습니다. 서버 권한을 확인해 주세요.");}
 }
 /* 파일 불러오기: CRM 상담이력 zip(안에 xlsx), xlsx, csv를 첫 시트 표로 읽는다. 날짜 칸은 YYYY-MM-DD HH:MM으로 바꿔 둔다. */
-const XLSX_CDN="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js";
-let xlsxP=null;
-const loadX=()=>window.XLSX?Promise.resolve(window.XLSX):(xlsxP=xlsxP||new Promise((res,rej)=>{const sc=document.createElement("script");sc.src=XLSX_CDN;sc.onload=()=>res(window.XLSX);sc.onerror=()=>{xlsxP=null;rej(new Error("엑셀 읽기 도구를 불러오지 못했습니다. 인터넷 연결을 확인해주세요."));};document.head.appendChild(sc);}));
+const loadX=()=>window.loadXlsx();
 const csvText=buf=>{try{return new TextDecoder("utf-8",{fatal:true}).decode(buf);}catch(_){return new TextDecoder("euc-kr").decode(buf);}};   /* CP949 CSV(한국어 엑셀) 대응 */
 async function readTableFile(file){
   const X=await loadX();let buf=new Uint8Array(await file.arrayBuffer()),name=file.name;
@@ -13908,8 +13898,13 @@ function draw(){
 }
 
 /* ---------- 행 수정·추가(수기 입력) ---------- */
-let edId=null;
-function nextNo(k){const T=TAB(k),i=T.cols.indexOf("NO");if(i<0)return "";let m=0;for(const r of rowsOf(k)){const n=moneyOf(r.v[i]);if(n>m)m=n;}return String(m+1);}
+let edId=null,edV=null,edNo="";
+function maxNo(k){const i=TAB(k).cols.indexOf("NO");let m=0;if(i>=0)for(const r of rowsOf(k)){const n=moneyOf(r.v[i]);if(n>m)m=n;}return m;}
+function nextNo(k){return TAB(k).cols.includes("NO")?String(maxNo(k)+1):"";}
+/* NO 번호를 서버 카운터로 n개 받는다: 두 사람이 같이 추가해도 겹치지 않게(처음엔 지금 가장 큰 NO 다음부터) */
+async function takeNos(k,n){let got=0;const m=maxNo(k);
+  const r=await fb().api.runTransaction(pref("no/"+k),c=>got=Math.max(Number(c)||0,m)+n);
+  if(!r.committed)throw new Error("번호를 받지 못했습니다.");return got-n+1;}
 const nextO=k=>rowsOf(k).reduce((m,r)=>Math.max(m,r.o),0)+1;
 const ISO_RE=/^\d{4}-\d\d-\d\d$/;
 function field(c,i,x){
@@ -13920,25 +13915,29 @@ function field(c,i,x){
   return lab+`<input type="text" id="${idn}" value="${esc(isMoney(c)?show(c,x):x)}"${isMoney(c)?' inputmode="numeric"':""}>`;
 }
 function openEd(id){
-  closeEd();const T=TAB(S.tab),r=id?rowsOf(S.tab).find(x=>x.id===id):null;if(id&&!r)return;edId=id;
-  const v=r?r.v:T.cols.map(c=>c==="NO"?nextNo(S.tab):c==="날짜"?todayIso():"");
+  closeEd();const T=TAB(S.tab),r=id?rowsOf(S.tab).find(x=>x.id===id):null;if(id&&!r)return;edId=id;edNo=r?"":nextNo(S.tab);
+  const v=r?r.v:T.cols.map(c=>c==="NO"?edNo:c==="날짜"?todayIso():"");edV=r?[...r.v]:null;
   const w=document.createElement("div");w.className="v-modal-wrap";w.id="pEd";
   w.innerHTML=`<div class="v-modal p-modal" role="dialog" aria-modal="true" aria-label="${id?"행 수정":"행 추가"}"><div class="v-title-row"><h2 class="v-h2" style="margin:0">${esc(T.sheet)} · ${id?"수정":"행 추가"}</h2></div>
   <div class="p-form">${T.cols.map((c,i)=>field(c,i,v[i]==null?"":String(v[i]))).join("")}</div>
   <div class="p-foot">${id?`<button type="button" class="v-btn p-del" data-act="ed-del">삭제</button>`:""}<button type="button" class="v-btn" data-act="ed-close">취소</button><button type="button" class="v-btn primary" data-act="ed-save">저장</button></div></div>`;
   root.appendChild(w);w.querySelector("input,textarea")?.focus();
 }
-function closeEd(){document.getElementById("pEd")?.remove();edId=null;}
+function closeEd(){document.getElementById("pEd")?.remove();edId=null;edV=null;}
 async function saveEd(){
   const F=fb();if(!F)return;const T=TAB(S.tab),k=S.tab,v={};
   T.cols.forEach((c,i)=>{const el=document.getElementById("pF"+i);let x=el.type==="checkbox"?(el.checked?"O":""):el.value.trim();
     if(isMoney(c)&&x){const n=moneyOf(x);if(!isNaN(n))x=String(n);}
     if(x)v[i]=x;});
   if(!Object.keys(v).some(i=>T.cols[i]!=="NO")){toast("내용을 입력해주세요.");return;}
-  const id=edId||"p"+uid();
+  const id=edId||"p"+uid(),ni=T.cols.indexOf("NO");
   try{
-    if(edId)await F.api.update(pref(k+"/"+id),{v,at:F.api.serverTimestamp(),by:who()});
-    else await F.api.set(pref(k+"/"+id),{o:nextO(k),v,at:F.api.serverTimestamp(),by:who()});
+    if(edId){/* 바뀐 칸만 저장: 창을 열어 둔 사이 다른 사람이 채운 칸(입금확인 등)을 덮어쓰지 않게 */
+      const ups={};T.cols.forEach((c,i)=>{const was=edV[i]==null?"":String(edV[i]);if(was!==(v[i]||""))ups["v/"+i]=v[i]||null;});
+      if(!Object.keys(ups).length){closeEd();return;}
+      await F.api.update(pref(k+"/"+id),{...ups,at:F.api.serverTimestamp(),by:who()});}
+    else{if(ni>=0&&v[ni]===edNo)v[ni]=String(await takeNos(k,1));
+      await F.api.set(pref(k+"/"+id),{o:nextO(k),v,at:F.api.serverTimestamp(),by:who()});}
     closeEd();toast(edId?"수정했습니다.":"추가했습니다.");
   }catch(e){console.error(e);toast(failMsg("저장하지 못했습니다.",e));}
 }
@@ -13949,8 +13948,7 @@ async function delEd(){
 }
 
 /* ---------- 엑셀 불러오기: 시트 이름으로 탭을 찾아 그 탭을 엑셀 내용으로 바꾼다 ---------- */
-const XLSX_URL="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js";let xP=null;
-const loadX=()=>window.XLSX?Promise.resolve(window.XLSX):(xP=xP||new Promise((res,rej)=>{const s=document.createElement("script");s.src=XLSX_URL;s.onload=()=>res(window.XLSX);s.onerror=()=>{xP=null;rej(new Error("엑셀 읽기 도구를 불러오지 못했습니다. 인터넷 연결을 확인해주세요."));};document.head.appendChild(s);}));
+const loadX=()=>window.loadXlsx();
 const cellText=(c,col)=>{
   if(c instanceof Date){const d=new Date(c.getTime()+30000);return isoOf(d);}   /* 엑셀 날짜가 자정 몇 초 전으로 읽히는 경우 대비 */
   let s=String(c??"").trim();
@@ -13990,141 +13988,130 @@ function importFile(){
   f.click();
 }
 
-/* ---------- 캡쳐로 입금확인 (OCR) ---------- */
-const TESS_URL="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js";let tP=null,wP=null,onPct=null;
-const loadTess=()=>window.Tesseract?Promise.resolve(window.Tesseract):(tP=tP||new Promise((res,rej)=>{const s=document.createElement("script");s.src=TESS_URL;s.onload=()=>res(window.Tesseract);s.onerror=()=>{tP=null;rej(new Error("글자 인식 도구를 불러오지 못했습니다. 인터넷 연결을 확인해주세요."));};document.head.appendChild(s);}));
-const worker=()=>wP=wP||loadTess().then(T=>T.createWorker(["kor","eng"],1,{logger:m=>{if(m.status==="recognizing text"&&onPct)onPct(m.progress);}})).catch(e=>{wP=null;throw e;});
-/* 낱말(글자·상자) → 줄. 표 칸이 따로 읽혀도 같은 높이의 낱말을 한 줄로 묶는다. */
-function rowsOfWords(ws){
-  const hs=ws.map(w=>w.y1-w.y0).sort((a,b)=>a-b),h=hs[hs.length>>1]||10,rows=[];
-  for(const w of [...ws].sort((a,b)=>(a.y0+a.y1)-(b.y0+b.y1))){const cy=(w.y0+w.y1)/2,r=rows[rows.length-1];
-    if(r&&Math.abs(cy-r.cy)<h*.6){r.w.push(w);r.cy=(r.cy*(r.w.length-1)+cy)/r.w.length;}else rows.push({cy,w:[w]});}
-  rows.forEach(r=>r.w.sort((a,b)=>a.x0-b.x0));return rows.map(r=>r.w);
+/* ---------- 캡쳐로 입금확인 (OCR) ----------
+   글자 인식: PaddleOCR 한국어 인식 모델(ONNX) + 표 칸 나누기 ---------- */
+const ORT_URL="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.22.0/dist/";
+const REC_URL="ocr/korean_rec.onnx",DICT_URL="ocr/korean_dict.txt";
+let recP=null;
+function loadScript(src){return new Promise((res,rej)=>{const s=document.createElement("script");s.src=src;s.onload=res;s.onerror=()=>rej(new Error("글자 인식 도구를 불러오지 못했습니다. 인터넷 연결을 확인해주세요."));document.head.appendChild(s);});}
+const recModel=()=>recP=recP||(async()=>{
+  if(!window.ort)await loadScript(ORT_URL+"ort.wasm.min.js");
+  ort.env.wasm.wasmPaths=ORT_URL;ort.env.wasm.numThreads=1;
+  const [buf,txt]=await Promise.all([fetch(REC_URL).then(r=>{if(!r.ok)throw new Error("글자 인식 모델을 불러오지 못했습니다.");return r.arrayBuffer();}),fetch(DICT_URL).then(r=>r.text())]);
+  /* 출력 칸: 0 = 빈칸(CTC blank), 1..n = 사전 글자, 마지막 = 띄어쓰기 */
+  const dict=["",...txt.replace(/\r/g,"").replace(/\n$/,"").split("\n")," "];
+  return {s:await ort.InferenceSession.create(buf,{executionProviders:["wasm"]}),dict};
+})().catch(e=>{recP=null;throw e;});
+function releaseRec(){if(!recP)return;const p=recP;recP=null;p.then(m=>m.s.release()).catch(()=>{});}
+/* 글줄 그림 → 글자와 글자마다 원본 x 위치. 높이 48로 맞추고 흰 여백을 둘러 넣는다. */
+async function recLine(M,src,b,v){
+  const sw=b.x1-b.x0,sh=b.y1-b.y0,H=48,ih=Math.round(H*v.fill),pad=(H-ih)>>1,iw=Math.max(8,Math.round(sw*ih/sh)),W=iw+2*pad;
+  const c=document.createElement("canvas");c.width=W;c.height=H;const g=c.getContext("2d");
+  g.fillStyle="#fff";g.fillRect(0,0,W,H);g.imageSmoothingQuality="high";g.filter=(b.inv?"invert(1) ":"")+"grayscale(1)";
+  g.drawImage(src,b.x0,b.y0,sw,sh,pad,pad,iw,ih);
+  const p=g.getImageData(0,0,W,H).data,n=W*H,t=new Float32Array(3*n);
+  for(let i=0;i<n;i++){const k=i*4;t[i]=p[k+2]/127.5-1;t[n+i]=p[k+1]/127.5-1;t[2*n+i]=p[k]/127.5-1;}
+  const o=(await M.s.run({x:new ort.Tensor("float32",t,[1,3,H,W])}))[M.s.outputNames[0]],[,T,C]=o.dims,d=o.data,out=[];
+  let prev=-1;
+  for(let i=0;i<T;i++){let bi=0,bv=-Infinity;for(let k=0;k<C;k++){const x=d[i*C+k];if(x>bv){bv=x;bi=k;}}
+    if(bi!==prev&&bi)out.push({c:M.dict[bi]||"",x:b.x0+((i+.5)*W/T-pad)*sw/iw});prev=bi;}
+  return out;
 }
-const AMT_H=/^(입금액|입금금액|입금|맡기신금액|받으신금액|입금\(원\)|입금액\(원\))$/,MEMO_H=/^적요$/,MEMO_H2=/^(기재내용|내용|거래내용|보낸분|보낸사람|입금자|입금자명|받는분)$/;
-const tidy=s=>s.replace(/[|¦_~`'"“”‘’]/g," ").replace(/(?<=[가-힣])\s+(?=[가-힣])/g,"").replace(/\s+/g," ").trim();
-const MONEY_RE=/\d{1,3}(?:[,.]\d{3})+|\d{4,}/;
-const amtOf=s=>{const m=String(s).replace(/\s/g,"").match(MONEY_RE);return m?Number(m[0].replace(/[,.]/g,"")):0;};
-const BAL_H=/^(잔액|거래후잔액|잔고|거래후잔고)$/;
-/* 제목 줄(적요·입금액)을 찾아 그 아래 줄마다 적요·입금액·잔액만 뽑는다(y = 줄 높이 가운데, 원본 좌표). 제목 줄이 없으면 줄마다 금액 하나와 글자를 뽑는다. */
-function parseBank(words,scale){
-  scale=scale||1;
-  const rows=rowsOfWords(words.filter(w=>w.t.trim()));
-  const cellsOf=r=>{const c=[];for(const w of r){const l=c[c.length-1],gap=(w.y1-w.y0)*.8;if(l&&w.x0-l.x1<gap){l.t+=w.t;l.x1=w.x1;}else c.push({t:w.t,x0:w.x0,x1:w.x1});}return c;};
-  const yOf=r=>r.reduce((a,w)=>a+(w.y0+w.y1)/2,0)/r.length/scale;
-  const boxOf=ws=>ws.length?{x0:Math.min(...ws.map(w=>w.x0))/scale,x1:Math.max(...ws.map(w=>w.x1))/scale,y0:Math.min(...ws.map(w=>w.y0))/scale,y1:Math.max(...ws.map(w=>w.y1))/scale}:null;
-  let hi=-1,cols=null,ai=-1,mi=-1,bi=-1;
-  for(let i=0;i<rows.length&&hi<0;i++){const c=cellsOf(rows[i]).map(x=>({...x,t:x.t.replace(/\s/g,"")}));
-    const a=c.findIndex(x=>AMT_H.test(x.t));let m=c.findIndex(x=>MEMO_H.test(x.t));if(m<0)m=c.findIndex(x=>MEMO_H2.test(x.t));
-    if(a>=0&&m>=0){hi=i;cols=c;ai=a;mi=m;bi=c.findIndex(x=>BAL_H.test(x.t));}}
+/* 그림 → 글줄(띠). 표의 가로·세로 선은 글자로 치지 않는다. 띠마다 글자 색이 배경보다 밝으면(어두운 제목 줄) 뒤집어 읽는다. */
+function bandsOf(cv){
+  const g=cv.getContext("2d",{willReadFrequently:true}),W=cv.width,H=cv.height,px=g.getImageData(0,0,W,H).data;
+  const L=new Uint8Array(W*H);for(let i=0;i<W*H;i++)L[i]=.299*px[i*4]+.587*px[i*4+1]+.114*px[i*4+2];
+  const bg=new Uint8Array(H);for(let y=0;y<H;y++){const h=new Uint32Array(256);for(let x=0;x<W;x++)h[L[y*W+x]]++;let a=0,m=0;while(m<255&&(a+=h[m])<W/2)m++;bg[y]=m;}
+  const ink=new Uint8Array(W*H);for(let y=0;y<H;y++)for(let x=0;x<W;x++)ink[y*W+x]=Math.abs(L[y*W+x]-bg[y])>60?1:0;
+  for(let y=0;y<H;y++){let n=0;for(let x=0;x<W;x++)n+=ink[y*W+x];if(n>W*.6)ink.fill(0,y*W,y*W+W);}
+  const rowN=y=>{let n=0;for(let x=0;x<W;x++)n+=ink[y*W+x];return n;},out=[];let s=-1;
+  for(let y=0;y<=H;y++){const on=y<H&&rowN(y)>0;if(on&&s<0)s=y;else if(!on&&s>=0){if(y-s>=5)out.push({y0:s,y1:y});s=-1;}}
+  for(const b of out){
+    for(let x=0;x<W;x++){let n=0;for(let y=b.y0;y<b.y1;y++)n+=ink[y*W+x];if(n>=(b.y1-b.y0)*.85)for(let y=b.y0;y<b.y1;y++)ink[y*W+x]=0;}
+    let x0=W,x1=0,dark=0,light=0;for(let y=b.y0;y<b.y1;y++)for(let x=0;x<W;x++)if(ink[y*W+x]){if(x<x0)x0=x;if(x>=x1)x1=x+1;L[y*W+x]<bg[y]?dark++:light++;}
+    const p=Math.max(2,Math.round((b.y1-b.y0)*.25));Object.assign(b,{x0:Math.max(0,x0-p),x1:Math.min(W,x1+p),y0:Math.max(0,b.y0-p),y1:Math.min(H,b.y1+p),inv:light>dark,h:b.y1-b.y0});}
+  return out.filter(b=>b.x1>b.x0);
+}
+const MONEY=/^\d{1,3}(?:[,.]\d{3})+$|^\d+$/,DATE=/^\d{2,4}[.\-/]\d{1,2}|^\d{1,2}:\d{2}/;
+const H_AMT=/입금|맡기신|받으신/,H_OUT=/출금|찾으신|지급/,H_BAL=/잔액|잔고/,H_MEMO=/적요|내용|보낸|입금자|받는분|메모/;
+/* 글자 줄 → 덩어리(띄어쓰기로 나눔, "1,739, 847"처럼 쉼표 뒤 띄어쓰기는 붙임). 칸 사이 띄어쓰기를 못 읽어
+   "79,000김해옥"·"김해옥79,000"처럼 붙으면 쉼표 있는 금액과 글자로 나눈다. 덩어리마다 글자·왼쪽·오른쪽 x·종류 */
+const SPLIT=/^(\d{1,3}(?:[,.]\d{3})+)(?=[^\d,.])|(?<=[^\d,.])(\d{1,3}(?:[,.]\d{3})+)$/;
+function chunksOf(chars){
+  const cs=chars.filter((q,i)=>!(q.c===" "&&/[,.]/.test(chars[i-1]?.c||"")&&/\d/.test(chars[i+1]?.c||""))),parts=[];let cur=null;
+  for(const q of cs){if(q.c===" "||/[|¦]/.test(q.c)){cur=null;continue;}if(!cur)parts.push(cur=[]);cur.push(q);}
   const out=[];
-  if(hi>=0){
-    const cx=cols.map(c=>(c.x0+c.x1)/2),edge=cx.map((x,i)=>i?(cx[i-1]+x)/2:-Infinity);
-    const colOf=w=>{const x=(w.x0+w.x1)/2;let k=0;for(let i=0;i<edge.length;i++)if(x>=edge[i])k=i;return k;};
-    const cw=(r,k)=>r.filter(w=>colOf(w)===k),txt=(r,k)=>cw(r,k).map(w=>w.t);
-    for(const r of rows.slice(hi+1)){const memo=tidy(txt(r,mi).join(" ")),amt=amtOf(txt(r,ai).join("")),bal=bi>=0?amtOf(txt(r,bi).join("")):0;
-      if(amt>0||bal>0)out.push({memo,amt,bal,y:yOf(r),ab:boxOf(cw(r,ai)),bb:bi>=0?boxOf(cw(r,bi)):null});}
-  }else{
-    /* 제목 줄을 못 읽은 경우(작은 회색 글씨 등): 숫자 칸을 오른쪽 끝 위치로 묶어 칸을 만들고,
-       값이 가장 큰 칸 = 잔액, 잔액 차이와 맞아떨어지는 칸 = 입금액. 못 고르면 잔액이 아닌 첫 숫자 칸. */
-    const isFmt=t=>/^\d{1,3}(?:[,.]\d{3})+$/.test(t)||t==="0",isBare=t=>/^\d{4,}$/.test(t);
-    const fx=rows.flatMap(r=>r.filter(w=>isFmt(w.t)).map(w=>w.x1/scale));
-    const isNum=(t,w)=>isFmt(t)||isBare(t)&&fx.some(x=>Math.abs(x-w.x1/scale)<12);
-    const recs=rows.map(r=>({r,m:r.filter(w=>isNum(w.t,w)).map(w=>({v:Number(w.t.replace(/[,.]/g,"")),x:w.x1/scale,w}))})).filter(x=>x.m.some(m=>m.v>0));
-    const xs=recs.flatMap(x=>x.m.map(m=>m.x)).sort((a,b)=>a-b),cx=[];
-    for(const x of xs){const c=cx[cx.length-1];if(c&&x-c.x<12){c.n++;c.x+=(x-c.x)/c.n;}else cx.push({x,n:1});}
-    const colOf=x=>cx.reduce((b,c,i)=>Math.abs(c.x-x)<Math.abs(cx[b].x-x)?i:b,0);
-    const vals=recs.map(x=>{const v={};for(const m of x.m)v[colOf(m.x)]=m.v;return v;}),wof=recs.map(x=>{const v={};for(const m of x.m)v[colOf(m.x)]=m.w;return v;});
-    const med=k=>{const a=vals.map(v=>v[k]).filter(n=>n>0).sort((a,b)=>a-b);return a.length?a[a.length>>1]:0;};
-    const ks=cx.map((_,k)=>k),bk=ks.reduce((b,k)=>med(k)>med(b)?k:b,0),cand=ks.filter(k=>k!==bk&&med(k)>0);
-    const score=k=>Math.max(...[1,-1].map(d=>vals.reduce((n,v,i)=>{const p=vals[i-d];return n+(p&&v[bk]&&p[bk]&&v[k]>0&&v[bk]-p[bk]===v[k]?1:0);},0)));
-    const dk=cand.length?cand.reduce((b,k)=>score(k)>score(b)?k:b,cand[0]):-1;
-    recs.forEach((x,i)=>{
-      const memo=tidy(x.r.filter(w=>!isNum(w.t,w)&&!/\d{1,4}[.\-/:]\d{1,2}/.test(w.t)).map(w=>w.t).join(" "));
-      out.push({memo,amt:dk>=0?vals[i][dk]||0:0,bal:cand.length?vals[i][bk]||0:0,y:yOf(x.r),ab:dk>=0&&wof[i][dk]?boxOf([wof[i][dk]]):null,bb:cand.length&&wof[i][bk]?boxOf([wof[i][bk]]):null});});
+  for(let p of parts){const t=p.map(q=>q.c).join(""),m=t.match(SPLIT);
+    if(m){const k=m[1]?m[1].length:t.length-m[2].length;out.push(p.slice(0,k),p.slice(k));}else out.push(p);}
+  return out.filter(p=>p.length).map(p=>{const t=p.map(q=>q.c).join("").normalize("NFC");return {t,x0:p[0].x,x1:p[p.length-1].x,k:MONEY.test(t)?"n":DATE.test(t)?"d":"t"};});
+}
+const numOf=t=>Number(t.replace(/[,.]/g,""));
+/* 줄마다 덩어리 목록(읽기 여러 번) → 적요·입금액·잔액.
+   숫자 칸 = 여러 줄에서 오른쪽 끝이 같은 숫자 덩어리 묶음(은행 화면 숫자는 오른쪽 정렬).
+   입금 칸: 잔액 차이와 맞는 칸 → 제목(입금·출금·잔액)을 왼쪽부터 순서대로 맞춘 칸 → 제목 '입금'과 가장 가까운 칸 → 숫자 칸이 하나뿐이면 그 칸.
+   적요 = 숫자 칸·날짜가 아닌 나머지 글자. 열 순서는 상관없다. */
+function tableOf(R,h){
+  const head=R.findIndex((runs,i)=>i<3&&runs[0].some(c=>c.k==="t"&&(H_AMT.test(c.t)||H_MEMO.test(c.t)))&&!runs[0].some(c=>c.k==="n"&&numOf(c.t)>0));
+  const body=R.slice(head+1),tol=Math.max(6,h*.9),cols=[];
+  for(const runs of body)for(const c of runs[0])if(c.k==="n"){const k=cols.find(q=>Math.abs(q.x-c.x1)<tol);if(k){k.n++;k.x+=(c.x1-k.x)/k.n;}else cols.push({x:c.x1,n:1,x0:c.x0});}
+  const num=cols.filter(q=>q.n>=Math.max(1,body.length*.5)).sort((a,b)=>a.x-b.x);
+  const colOf=c=>c.k==="n"?num.findIndex(q=>Math.abs(q.x-c.x1)<tol):-1;
+  const rows=body.map(runs=>{
+    const vals=num.map((_,j)=>runs.map(cs=>{const m=cs.filter(c=>colOf(c)===j);return m.length?numOf(m[m.length-1].t):0;}));
+    const memos=runs.map(cs=>cs.filter(c=>colOf(c)<0&&c.k!=="d").map(c=>c.t).join(" ")).map(tidy).filter(Boolean);
+    return {vals,memos};});
+  const v1=(r,j)=>vote(r.vals[j]).v;
+  let ai=-1,bi=-1;
+  if(num.length===1)ai=0;
+  else if(num.length>1){
+    const med=j=>{const a=rows.map(r=>v1(r,j)).filter(x=>x>0).sort((p,q)=>p-q);return a.length?a[a.length>>1]:0;};
+    bi=num.reduce((b,_,j)=>med(j)>med(b)?j:b,0);
+    const score=j=>Math.max(...[1,-1].map(d=>rows.reduce((n,r,i)=>{const p=rows[i-d];return n+(p&&v1(r,j)>0&&v1(r,bi)>0&&v1(p,bi)>0&&v1(r,bi)-v1(p,bi)===v1(r,j)?1:0);},0)));
+    const cand=num.map((_,j)=>j).filter(j=>j!==bi),best=cand.reduce((b,j)=>score(j)>score(b)?j:b,cand[0]);
+    if(score(best)>0)ai=best;
+    else if(head>=0){const H=R[head][0].filter(c=>c.k==="t"),nh=H.filter(c=>H_AMT.test(c.t)||H_OUT.test(c.t)||H_BAL.test(c.t)).sort((a,b)=>a.x0-b.x0);
+      if(nh.length===num.length){ai=nh.findIndex(c=>H_AMT.test(c.t));const b2=nh.findIndex(c=>H_BAL.test(c.t)&&!H_AMT.test(c.t));if(b2>=0)bi=b2;}
+      else{const a=H.find(c=>H_AMT.test(c.t));if(a){const cx=(a.x0+a.x1)/2;ai=num.reduce((b,q,j)=>Math.abs((q.x0+q.x)/2-cx)<Math.abs((num[b].x0+num[b].x)/2-cx)?j:b,0);if(ai===bi)bi=-1;}}}
+    if(ai<0&&cand.length===1&&!(med(cand[0])>0))ai=-1;
   }
-  return {lines:out,head:hi>=0};
+  return {head:head>=0,rows:rows.map(r=>{const am=ai>=0?r.vals[ai]:[],a=vote(am);
+    return {memo:vote(r.memos).v||"",memos:r.memos,amt:a.v||0,amts:new Set(am),sure:a.n===am.length,bal:bi>=0&&bi!==ai?vote(r.vals[bi]).v||0:0};})};
 }
-console.assert((()=>{const W=(t,x0,x1,y)=>({t,x0,x1,y0:y,y1:y+14});
-  const ws=[W("거래일시",10,80,10),W("적요",150,190,10),W("출금액",300,350,10),W("입금액",420,470,10),W("잔액",560,600,10),
-    W("2026.12.15",10,90,40),W("홍",140,152,41),W("길동",154,180,40),W("50,000",420,470,40),W("1,250,000",540,610,40),
-    W("2026.12.15",10,90,70),W("관리비",150,200,70),W("30,000",300,350,70),W("1,200,000",540,610,70),
-    W("2026.12.15",10,90,100),W("김철수",150,200,100),W("39,000",425,470,99),W("1,239,000",540,610,100)];
-  const r=parseBank(ws),d=r.lines.filter(l=>l.amt>0);return r.head&&r.lines.length===3&&r.lines[1].bal===1200000&&d.length===2&&d[0].memo==="홍길동"&&d[0].amt===50000&&d[1].memo==="김철수"&&d[1].amt===39000;})(),"OCR 적요·입금액 읽기 자가 점검 실패");
-
-console.assert((()=>{const W=(t,x0,x1,y)=>({t,x0,x1,y0:y,y1:y+12});
-  const ws=[W("189,000",20,70,10),W("0",90,96,10),W("1,739,847",150,210,10),W("황연희",220,260,10),
-    W("327,103",20,70,30),W("0",90,96,30),W("2,066,950",150,210,30),W("Toss정산1215",220,300,30),
-    W("0",64,70,50),W("30,000",60,96,50),W("2,036,950",150,210,50),W("관리비",220,260,50),
-    W("55,552",26,70,70),W("0",90,96,70),W("2,092,502",150,210,70),W("김철수",220,260,70)];
-  const r=parseBank(ws),d=r.lines.filter(l=>l.amt>0);return !r.head&&d.length===3&&d[0].memo==="황연희"&&d[1].amt===327103&&d[1].memo==="Toss정산1215"&&d[2].amt===55552&&r.lines[2].bal===2036950;})(),"OCR 제목 없는 표 읽기 자가 점검 실패");
-/* 여러 장(확대·흑백 처리를 달리 한 것)에서 읽은 결과 → 줄마다 다수결. 같은 줄 = 원본에서 높이가 가까운 줄. */
-const mode=a=>{const m=new Map();for(const x of a)m.set(x,(m.get(x)||0)+1);let b=null,n=0;for(const [k,c] of m)if(c>n){b=k;n=c;}return {v:b,n};};
-function voteRows(runs){
-  const ref=runs.reduce((a,r)=>r.lines.length>a.lines.length?r:a,runs[0]).lines;
-  const gaps=ref.slice(1).map((l,i)=>l.y-ref[i].y).filter(g=>g>0),tol=gaps.length?Math.min(...gaps)*.45:8;
-  return ref.map(rl=>{const c=runs.map(r=>r.lines.reduce((b,l)=>Math.abs(l.y-rl.y)<(b?Math.abs(b.y-rl.y):tol)?l:b,null)).filter(Boolean);
-    const memos=c.map(l=>l.memo).filter(Boolean),amts=c.map(l=>l.amt),bals=c.map(l=>l.bal).filter(Boolean);
-    const am=mode(amts);
-    return {memo:mode(memos).v||"",memos,amt:am.v||0,amts:new Set(amts),sure:am.n===c.length,bal:mode(bals).v||0,y:rl.y,ab:rl.ab,bb:rl.bb};});
-}
-/* 잔액 검산: 위에서 아래로 시간 순이면 이번 잔액 - 앞 잔액 = 입금액, 최신이 위면 앞 잔액 - 이번 잔액 = 앞 줄 입금액.
-   맞는 쪽 방향을 골라, 검산 금액이 읽은 후보에 있거나 자릿수가 같으면(한두 글자 잘못 읽음) 검산 금액으로 바꾼다. */
+const tidy=s=>s.replace(/[|¦_~`'"“”‘’]/g," ").replace(/(?<=[가-힣])\s+(?=[가-힣])/g,"").replace(/\s+/g," ").trim();
+const vote=a=>{const m=new Map();for(const x of a)m.set(x,(m.get(x)||0)+1);let b=null,n=0;for(const [k,c] of m)if(c>n){b=k;n=c;}return {v:b,n};};
+console.assert((()=>{/* 칸 너비 100, 숫자는 오른쪽 정렬·글자는 왼쪽 정렬(은행 화면처럼) */
+  const L=(...cs)=>[cs.flatMap((t,j)=>{const n=/^[\d, ]+$/.test(t),x0=j*100+(n?96-t.length*6:4);return [...[...t].map((c,i)=>({c,x:x0+i*6})),{c:" ",x:j*100+99}];})];
+  const ch=r=>[chunksOf(r[0])];
+  /* 열 순서가 바뀐 표(적요 | 잔액 | 입금액), 제목 있음 */
+  const a=tableOf([ch(L("적요","잔액","입금액")),ch(L("홍길동","1,250,000","50,000")),ch(L("관리비","1,200,000","0")),ch(L("김철수","1,239,000","39,000"))],12);
+  /* 제목 없음: 입금 | 출금 | 잔액 | 적요, 쉼표 뒤에 띄어 읽은 숫자 */
+  const b=tableOf([ch(L("189,000","0","1,739,847","황연희")),ch(L("327,103","0","2,066, 950","Toss정산1215")),ch(L("0","30,000","2,036,950","관리비")),ch(L("55,552","0","2,092,502","김철수"))],12);
+  /* 입금 | 적요 (숫자 칸 하나) */
+  const c=tableOf([ch(L("입금액","적요")),ch(L("1,181,984","Npay정산")),ch(L("70,050","(주)카카오(c)")),[[...[..."79,000김해옥"].map((c,i)=>({c,x:54+i*6})),{c:" ",x:199}]].map(chunksOf)],12);
+  return a.head&&a.rows[0].memo==="홍길동"&&a.rows[0].amt===50000&&a.rows[2].amt===39000&&a.rows[2].bal===1239000
+    &&!b.head&&b.rows[1].amt===327103&&b.rows[1].memo==="Toss정산1215"&&b.rows[2].amt===0&&b.rows[3].amt===55552
+    &&c.head&&c.rows[0].amt===1181984&&c.rows[1].memo==="(주)카카오(c)"&&c.rows[2].amt===79000&&c.rows[2].memo==="김해옥";})(),"OCR 표 칸 고르기 자가 점검 실패");
+/* 잔액 검산: 위→아래가 시간 순이면 이번 잔액 - 앞 잔액 = 입금액, 최신이 위면 반대. 맞는 방향을 골라,
+   검산 금액이 이 줄을 읽은 후보 중에 있을 때만 그 금액으로 정하고 '검산됨' 표시(잔액을 잘못 읽어 맞는 금액을 바꾸지 않게). */
 function checkBalance(rows){
-  const exp=dir=>rows.map((r,i)=>{const p=dir>0?rows[i-1]:rows[i+1];return p&&r.bal&&p.bal?(dir>0?r.bal-p.bal:r.bal-p.bal):null;});
+  const exp=dir=>rows.map((r,i)=>{const p=dir>0?rows[i-1]:rows[i+1];return p&&r.bal&&p.bal?r.bal-p.bal:null;});
   const hit=e=>rows.reduce((n,r,i)=>n+(e[i]!=null&&r.amt>0&&r.amts.has(e[i])?1:0),0);
   const up=exp(1),dn=exp(-1),e=hit(up)>=hit(dn)?up:dn;
-  if(!hit(e))return rows;
-  rows.forEach((r,i)=>{const x=e[i];if(x==null||!(r.amt>0))return;
-    if(r.amts.has(x)||(x>0&&String(x).length===String(r.amt).length)){r.amt=x;r.sure=true;r.ok=true;}});
+  rows.forEach((r,i)=>{const x=e[i];if(x!=null&&x>0&&r.amts.has(x)){r.amt=x;r.sure=true;r.ok=true;}});
   return rows;
 }
 console.assert((()=>{const R=(amt,bal,a2)=>({memo:"",amt,amts:new Set([amt,a2||amt]),bal,sure:false});
   const r=checkBalance([R(183000,1739847),R(327103,2066950),R(16050,2083000),R(55852,2138552,55552),R(266400,2404952)]);
-  return r[3].amt===55552&&r[3].ok&&r[1].ok&&!r[0].ok&&r[0].amt===183000;})(),"OCR 잔액 검산 자가 점검 실패");
-/* 비트맵 글씨(은행 화면 숫자)는 같은 글자가 픽셀까지 똑같다: 잔액으로 검산된 숫자에서 글자 모양을 배우고,
-   검산 못 한 금액(첫 줄 등)을 그 모양과 똑같은지 비교해 다시 읽는다. 하나라도 모르는 모양이면 손대지 않는다. */
-function glyphsOf(D,b){
-  if(!b)return [];
-  const x0=Math.max(0,Math.floor(b.x0)-2),x1=Math.min(D.w,Math.ceil(b.x1)+2),y0=Math.max(0,Math.floor(b.y0)-2),y1=Math.min(D.h,Math.ceil(b.y1)+2);
-  const ink=(x,y)=>{const i=(y*D.w+x)*4,p=D.px;return .299*p[i]+.587*p[i+1]+.114*p[i+2]<128;};
-  let top=y1,bot=y0-1;for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x++)if(ink(x,y)){if(y<top)top=y;if(y>bot)bot=y;}
-  if(bot<top)return [];
-  /* 글자 = 붙어 있는 점 덩어리(쉼표가 9 꼬리 밑에 붙어 세로줄로는 못 나눔). 모양 + 칸 위쪽에서의 높이로 구별 */
-  const W=x1-x0,seen=new Uint8Array(W*(bot-top+1)),g=[];
-  for(let x=x0;x<x1;x++)for(let y=top;y<=bot;y++){const id=(y-top)*W+x-x0;if(seen[id]||!ink(x,y))continue;
-    const pts=[],st=[[x,y]];seen[id]=1;
-    while(st.length){const [px,py]=st.pop();pts.push([px,py]);
-      for(let dx=-1;dx<=1;dx++)for(let dy=-1;dy<=1;dy++){const nx=px+dx,ny=py+dy;if(nx<x0||nx>=x1||ny<top||ny>bot)continue;const ni=(ny-top)*W+nx-x0;if(!seen[ni]&&ink(nx,ny)){seen[ni]=1;st.push([nx,ny]);}}}
-    const gx0=Math.min(...pts.map(q=>q[0])),gx1=Math.max(...pts.map(q=>q[0])),gy0=Math.min(...pts.map(q=>q[1])),gy1=Math.max(...pts.map(q=>q[1]));
-    const set=new Set(pts.map(q=>q[0]+","+q[1]));let k=(gx1-gx0+1)+"x"+(gy1-gy0+1)+"@"+(gy0-top)+":";
-    for(let yy=gy0;yy<=gy1;yy++)for(let xx=gx0;xx<=gx1;xx++)k+=set.has(xx+","+yy)?1:0;
-    g.push({x:gx0,k});}
-  return g.sort((a,b)=>a.x-b.x).map(q=>q.k);
+  /* 잔액 하나를 잘못 읽어도(2,066,950 → 2,066,350) 맞게 읽은 금액은 그대로 */
+  const s=checkBalance([R(189000,1739847),R(327103,2066350),R(16050,2083000),R(55552,2138552)]);
+  return r[3].amt===55552&&r[3].ok&&r[1].ok&&!r[0].ok&&r[0].amt===183000&&s[1].amt===327103&&!s[1].ok&&s[2].amt===16050&&!s[2].ok&&s[3].ok;})(),"OCR 잔액 검산 자가 점검 실패");
+/* 캡쳐 → 줄 목록. 줄마다 두 가지 크기로 읽어 다수결(둘이 다르면 '확인 필요'). */
+async function readCapture(cv,onPct){
+  const M=await recModel(),B=bandsOf(cv),V=[{fill:.8},{fill:.6}],R=[];
+  const hs=B.map(b=>b.h).sort((a,b)=>a-b),h=hs[hs.length>>1]||12;
+  for(const b of B){const runs=[];for(const v of V)runs.push(chunksOf(await recLine(M,cv,b,v)));R.push(runs);if(onPct)onPct(R.length/B.length);}
+  const t=tableOf(R,h);return {head:t.head,rows:checkBalance(t.rows)};
 }
-function glyphFix(rows,D){
-  const T=new Map(),bad=new Set();
-  const learn=(b,n)=>{const t=Number(n).toLocaleString("en-US"),g=glyphsOf(D,b);if(g.length!==t.length)return;
-    g.forEach((k,i)=>{if(T.has(k)&&T.get(k)!==t[i])bad.add(k);T.set(k,t[i]);});};
-  rows.forEach((r,i)=>{if(!r.ok)return;learn(r.ab,r.amt);learn(r.bb,r.bal);const n=rows[i-1],m=rows[i+1];for(const q of [n,m])if(q&&q.bal)learn(q.bb,q.bal);});
-  bad.forEach(k=>T.delete(k));
-  if(!T.size)return rows;
-  for(const r of rows){if(r.ok||!(r.amt>0))continue;
-    const g=glyphsOf(D,r.ab);if(!g.length||!g.every(k=>T.has(k)))continue;
-    const t=g.map(k=>T.get(k)).join("");if(!/^\d{1,3}(,\d{3})*$/.test(t))continue;
-    r.amt=Number(t.replace(/,/g,""));r.sure=true;r.ok=true;}
-  return rows;
-}
-console.assert((()=>{/* 3×5 비트맵 숫자로 만든 가짜 화면: 189,000 은 검산 못 한 줄, 327,103 은 검산된 줄 */
-  const F={"1":["010","110","010","010","111"],"8":["111","101","111","101","111"],"9":["111","101","111","001","111"],"3":["111","001","111","001","111"],"0":["111","101","101","101","111"],"2":["111","001","111","100","111"],"7":["111","001","010","010","010"],",":["0","0","0","1","1"]};
-  const W=80,H=20,px=new Uint8ClampedArray(W*H*4).fill(255);
-  const draw=(t,x,y)=>{for(const ch of t){const f=F[ch];f.forEach((row,j)=>[...row].forEach((b,i)=>{if(b==="1"){const o=((y+j)*W+x+i)*4;px[o]=px[o+1]=px[o+2]=0;}}));x+=f[0].length+1;}};
-  draw("189,000",2,2);draw("327,103",2,12);draw("189,000",40,2);
-  const D={w:W,h:H,px},box=(x,y)=>({x0:x,x1:x+30,y0:y,y1:y+5});
-  const r=glyphFix([{amt:183000,ok:false,ab:box(2,2)},{amt:327103,ok:true,bal:0,ab:box(2,12)}],D);
-  /* 9는 검산된 숫자에 없어서 못 읽는다 → 그대로. 189,000을 배운 뒤엔 읽힌다. */
-  const r2=glyphFix([{amt:183000,ok:false,ab:box(2,2)},{amt:189000,ok:true,bal:0,ab:box(40,2)}],D);
-  return r[0].amt===183000&&!r[0].ok&&r2[0].amt===189000&&r2[0].ok;})(),"OCR 글자 모양 읽기 자가 점검 실패");
 /* 이름 맞추기: 읽은 후보 중 시트(입금자명·사방넷 주문자명)에 있는 이름이 있으면 그것을, 없으면 한 글자만 다른 시트 이름이 하나뿐일 때 그 이름으로. */
 let nameDict=null;
 function names(){
@@ -14137,7 +14124,7 @@ function names(){
 }
 function snapName(memo,memos,amt){
   const D=names().all,k=nameKey(memo);
-  const known=memos.map(nameKey).filter(x=>D.has(x));if(known.length)return mode(known).v;
+  const known=memos.map(nameKey).filter(x=>D.has(x));if(known.length)return vote(known).v;
   if(!/^[가-힣]{2,4}$/.test(k)||D.has(k))return memo;
   const near=[...D.keys()].filter(n=>n.length===k.length&&[...n].filter((c,i)=>c!==k[i]).length===1);
   const byAmt=near.filter(n=>rowsOf("dep").some(r=>nameKey(r.v[DI.name])===n&&moneyOf(r.v[DI.amt])===amt));
@@ -14145,22 +14132,27 @@ function snapName(memo,memos,amt){
   return pick||memo;
 }
 
-let O=null;   /* {img, lines:[{id,memo,amt,on}], date, busy} */
+let O=null;   /* {url, lines:[{id,memo,amt,on,warn,plan}], date, busy} */
 const DEP=TAB("dep").cols,DI={no:DEP.indexOf("NO"),date:DEP.indexOf("날짜"),name:DEP.indexOf("입금자명"),amt:DEP.indexOf("입금액"),pd:DEP.indexOf("입금날짜"),ok:DEP.indexOf("입금확인")};
 /* 줄 하나를 채우면 어떻게 되는지: 입금확인이 빈 요청 줄(같은 금액·이름) → 그 줄 확인 / 같은 날 이미 확인된 같은 줄 → 이미 있음 / 그 밖 → 새 줄 */
-function planOf(l,taken){
+const near7=(d,date)=>{const a=Date.parse(dateOf(d)),b=Date.parse(date);return Math.abs(a-b)<=7*864e5;};
+function planOf(l,taken,rows,date){
   const amt=moneyOf(l.amt),nm=nameKey(l.memo);
   if(!(amt>0)||!nm)return {k:"bad"};
   let dup=null;
-  for(const r of rowsOf("dep")){
+  for(const r of rows){
     if(moneyOf(r.v[DI.amt])!==amt)continue;const rn=nameKey(r.v[DI.name]);if(!rn||!(nm.includes(rn)||rn.includes(nm)))continue;
-    if(!String(r.v[DI.ok]||"").trim()){if(!taken||!taken.has(r.id))return {k:"match",r};}
-    else if(String(r.v[DI.pd]||"")===O.date&&!dup)dup=r;}
+    if(!String(r.v[DI.ok]||"").trim()){if(!taken.has(r.id))return {k:"match",r};}
+    else if(!dup&&near7(r.v[DI.pd],date))dup=r;}   /* 은행 목록은 여러 날에 걸쳐 보여서, 같은 입금이 다른 날 캡쳐에 또 나온다 */
   return dup?{k:"dup",r:dup}:{k:"new"};
 }
-const planTxt=p=>p.k==="match"?`요청 NO ${esc(p.r.v[DI.no]||"")} 확인`:p.k==="dup"?`이미 있음 (NO ${esc(p.r.v[DI.no]||"")})`:p.k==="new"?"새 줄 추가":"적요·금액 필요";
+console.assert((()=>{const R=(id,name,amt,pd,ok)=>({id,v:{[DI.no]:id,[DI.name]:name,[DI.amt]:amt,[DI.pd]:pd,[DI.ok]:ok}});
+  const rows=[R("1","홍길동","50000","",""),R("2","김철수","39000","2026-12-14","O"),R("3","이영희","20000","2026-11-01","O")],t=new Set(),p=(memo,amt)=>planOf({memo,amt},t,rows,"2026-12-15");
+  const a=p("홍길동","50,000");t.add("1");
+  return a.k==="match"&&a.r.id==="1"&&p("홍길동","50000").k==="new"&&p("김철수","39,000").k==="dup"&&p("이영희","20000").k==="new"&&p("김철수","40000").k==="new"&&p("","1").k==="bad";})(),"입금확인 판정 자가 점검 실패");
+const planTxt=p=>p.k==="match"?`요청 NO ${esc(p.r.v[DI.no]||"")} 확인`:p.k==="dup"?`이미 있음 (NO ${esc(p.r.v[DI.no]||"")} · ${esc(show("입금날짜",p.r.v[DI.pd]))})`:p.k==="new"?"새 줄 추가":"적요·금액 필요";
 function openOcr(){
-  closeOcr();O={img:null,lines:[],date:todayIso(),busy:false};
+  closeOcr();O={url:null,lines:[],date:todayIso(),busy:false};
   const w=document.createElement("div");w.className="v-modal-wrap";w.id="pOcr";
   w.innerHTML=`<div class="v-modal p-modal p-wide" role="dialog" aria-modal="true" aria-label="캡쳐로 입금확인"><div class="v-title-row"><h2 class="v-h2" style="margin:0">캡쳐로 입금확인</h2></div>
   <div class="p-drop" id="pDrop" tabindex="0"><span>은행 거래내역 캡쳐를 붙여넣기(Ctrl+V)하거나 끌어다 놓으세요</span><button type="button" class="v-btn" data-act="ocr-pick">이미지 선택</button></div>
@@ -14175,7 +14167,7 @@ function openOcr(){
   d.addEventListener("drop",e=>{e.preventDefault();d.classList.remove("on");const f=[...e.dataTransfer.files].find(x=>x.type.startsWith("image/"));if(f)ocrImage(f);});
   drawLines();
 }
-function closeOcr(){document.getElementById("pOcr")?.remove();O=null;onPct=null;}
+function closeOcr(){document.getElementById("pOcr")?.remove();if(O&&O.url)URL.revokeObjectURL(O.url);O=null;releaseRec();}
 function drawLines(){
   const el=document.getElementById("pLines");if(!el||!O)return;
   el.innerHTML=O.lines.length?`<div class="p-ocr-tbl"><table><thead><tr><th style="width:34px"><input type="checkbox" data-act="ocr-all" aria-label="모두 고르기"${O.lines.every(l=>l.on)?" checked":""}></th><th>적요</th><th style="width:150px">입금액</th><th style="width:170px">입금확인에</th><th style="width:30px"></th></tr></thead><tbody>${
@@ -14184,59 +14176,35 @@ function drawLines(){
 }
 function drawOcrPlans(){
   if(!O)return;const taken=new Set();let n=0;
-  for(const l of O.lines){const p=planOf(l,taken);if(p.k==="match")taken.add(p.r.id);l.plan=p;if(l.on&&(p.k==="match"||p.k==="new"))n++;
+  const rows=rowsOf("dep");for(const l of O.lines){const p=planOf(l,taken,rows,O.date);if(p.k==="match")taken.add(p.r.id);l.plan=p;if(l.on&&(p.k==="match"||p.k==="new"))n++;
     const td=document.querySelector(`#pOcr tr[data-l="${l.id}"] .p-plan`);if(td){td.innerHTML=planTxt(p);td.className="p-plan"+(p.k==="match"?" m":p.k==="dup"||p.k==="bad"?" d":"");}}
   const b=document.getElementById("pFill");if(b){b.textContent=n?`입금확인에 채우기 (${n}건)`:"입금확인에 채우기";b.disabled=!n||O.busy;}
 }
-function cropContent(img){
-  const w=img.naturalWidth,h=img.naturalHeight,c=document.createElement("canvas");c.width=w;c.height=h;
-  const g=c.getContext("2d",{willReadFrequently:true});g.drawImage(img,0,0);const px=g.getImageData(0,0,w,h).data;
-  let x0=w,y0=h,x1=-1,y1=-1;
-  for(let y=0;y<h;y++)for(let x=0;x<w;x++){const i=(y*w+x)*4;if(px[i]<235||px[i+1]<235||px[i+2]<235){if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y;}}
-  if(x1<0)return c;
-  x0=Math.max(0,x0-6);y0=Math.max(0,y0-6);x1=Math.min(w-1,x1+6);y1=Math.min(h-1,y1+6);
-  if((x1-x0+1)*(y1-y0+1)>w*h*.8)return c;
-  const o=document.createElement("canvas");o.width=x1-x0+1;o.height=y1-y0+1;o.getContext("2d").drawImage(c,x0,y0,o.width,o.height,0,0,o.width,o.height);return o;
-}
 async function ocrImage(file){
   if(!O||O.busy)return;O.busy=true;
-  const stat=document.getElementById("pStat"),drop=document.getElementById("pDrop"),url=URL.createObjectURL(file);
+  const stat=document.getElementById("pStat"),drop=document.getElementById("pDrop");
+  if(O.url)URL.revokeObjectURL(O.url);const url=O.url=URL.createObjectURL(file);
   drop.innerHTML=`<img src="${url}" alt="붙여넣은 캡쳐">`;stat.textContent="글자 인식 도구를 불러오는 중…";drawOcrPlans();
   try{
-    const img0=await new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=()=>rej(new Error("이미지를 열지 못했습니다."));i.src=url;});
-    /* 은행 화면 글씨는 작아서 한 번 읽으면 숫자·이름을 잘못 읽는 일이 잦다: 확대 배율·흑백 처리를 달리 해 여러 번 읽고 줄마다 다수결 */
-    /* 그림판에 붙여 저장한 캡쳐처럼 흰 여백이 넓으면 내용이 있는 곳만 잘라 읽는다(여백이 크면 작은 글씨를 더 못 읽는다) */
-    const img=cropContent(img0);
-    const W0=img.width,H0=img.height,big=W0*H0>600000;
-    const VARS=big?[[2,"g"],[3,"t"],[2.5,"c"]]:[[2.5,"g"],[3.5,"t"],[4.5,"c"],[3,"g"],[2.5,"t"],[4,"g"]];
-    const wk=await worker(),runs=[];let k=0;
-    for(const [f,m] of VARS){
-      const sc=Math.max(1,Math.min(f,4200/W0,4200/H0)),cv=document.createElement("canvas");cv.width=Math.round(W0*sc);cv.height=Math.round(H0*sc);
-      const g=cv.getContext("2d");g.imageSmoothingQuality="high";g.filter=m==="c"?"grayscale(1) contrast(1.8)":"grayscale(1)";g.drawImage(img,0,0,cv.width,cv.height);
-      if(m==="t"){const d=g.getImageData(0,0,cv.width,cv.height),px=d.data;for(let q=0;q<px.length;q+=4){const v=.299*px[q]+.587*px[q+1]+.114*px[q+2]<150?0:255;px[q]=px[q+1]=px[q+2]=v;}g.putImageData(d,0,0);}
-      onPct=p=>{if(stat)stat.textContent=`글자 읽는 중… ${Math.round((k+p)/VARS.length*100)}%`;};
-      const r=await wk.recognize(cv,{},{blocks:true});k++;if(!O)return;
-      const ws=[];for(const b of r.data.blocks||[])for(const p of b.paragraphs)for(const l of p.lines)for(const w of l.words)ws.push({t:w.text,x0:w.bbox.x0,x1:w.bbox.x1,y0:w.bbox.y0,y1:w.bbox.y1});
-      const pr=parseBank(ws,sc);if(pr.lines.length)runs.push(pr);}
-    const head=runs.some(r=>r.head);let rows=runs.length?checkBalance(voteRows(runs.filter(r=>r.head===head))):[];
-    if(rows.some(r=>r.ok)){const c0=document.createElement("canvas");c0.width=W0;c0.height=H0;const g0=c0.getContext("2d",{willReadFrequently:true});g0.drawImage(img,0,0);rows=glyphFix(rows,{w:W0,h:H0,px:g0.getImageData(0,0,W0,H0).data});}
-    rows=rows.filter(r=>r.amt>0);
-    const res={head,lines:rows.map(r=>({memo:snapName(r.memo,r.memos,r.amt),amt:r.amt,warn:!r.sure}))};
-    const add=res.lines.map(x=>({id:uid(),memo:x.memo,amt:String(x.amt),warn:x.warn,on:true}));
+    const img=await new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=()=>rej(new Error("이미지를 열지 못했습니다."));i.src=url;});
+    const cv=document.createElement("canvas");cv.width=img.naturalWidth;cv.height=img.naturalHeight;cv.getContext("2d").drawImage(img,0,0);
+    const r=await readCapture(cv,p=>{if(O&&stat)stat.textContent=`글자 읽는 중… ${Math.round(p*100)}%`;});if(!O)return;
+    const add=r.rows.filter(x=>x.amt>0).map(x=>({id:uid(),memo:snapName(x.memo,x.memos,x.amt),amt:String(x.amt),warn:!x.sure,on:true}));
     O.lines.push(...add);drawLines();
     O.lines.forEach(l=>{if(add.includes(l)&&l.plan&&l.plan.k==="dup")l.on=false;});drawLines();
-    stat.textContent=add.length?`${add.length}줄을 읽었습니다.${add.some(l=>l.warn)?" 빨간 금액은 잔액으로 검산하지 못한 것이니 캡쳐와 맞는지 봐주세요.":""}`:"적요·입금액을 찾지 못했습니다. '줄 추가'로 직접 입력할 수 있습니다.";
-  }catch(e){console.error(e);if(stat)stat.textContent=e.message||"글자를 읽지 못했습니다.";}
-  finally{if(O){O.busy=false;drawOcrPlans();}onPct=null;}
+    stat.textContent=add.length?`${add.length}줄을 읽었습니다.${add.some(l=>l.warn)?" 빨간 금액은 두 번 읽은 값이 달랐거나 잔액으로 검산하지 못한 것이니 캡쳐와 맞는지 봐주세요.":""}`:"적요·입금액을 찾지 못했습니다. '줄 추가'로 직접 입력할 수 있습니다.";
+  }catch(e){console.error(e);if(stat&&O)stat.textContent=e.message||"글자를 읽지 못했습니다.";}
+  finally{if(O){O.busy=false;drawOcrPlans();}}
 }
 async function fillOcr(){
   const F=fb();if(!F||!O)return;drawOcrPlans();
   const pick=O.lines.filter(l=>l.on&&l.plan&&(l.plan.k==="match"||l.plan.k==="new"));if(!pick.length)return;
-  const ups={},by=who(),at=F.api.serverTimestamp();let no=Number(nextNo("dep"))||1,o=nextO("dep"),m=0,n=0;
+  const ups={},by=who(),at=F.api.serverTimestamp(),nNew=pick.filter(l=>l.plan.k==="new").length;let no=0,o=nextO("dep"),m=0,n=0;
   for(const l of pick){const amt=String(moneyOf(l.amt));
     if(l.plan.k==="match"){const id=l.plan.r.id;ups[`dep/${id}/v/${DI.pd}`]=O.date;ups[`dep/${id}/v/${DI.ok}`]="O";ups[`dep/${id}/at`]=at;ups[`dep/${id}/by`]=by;m++;}
-    else{const v={[DI.no]:String(no++),[DI.date]:O.date,[DI.name]:l.memo.trim(),[DI.amt]:amt,[DI.pd]:O.date,[DI.ok]:"O"};ups[`dep/p${uid()}`]={o:o++,v,at,by};n++;}}
-  try{await F.api.update(pref(""),ups);closeOcr();S.tab="dep";S.q="";S.limit=PAGE;const q=document.getElementById("pSearch");if(q)q.value="";draw();
+    else{const v={[DI.no]:"",[DI.date]:O.date,[DI.name]:l.memo.trim(),[DI.amt]:amt,[DI.pd]:O.date,[DI.ok]:"O"};ups[`dep/p${uid()}`]={o:o++,v,at,by};n++;}}
+  try{if(nNew){no=await takeNos("dep",nNew);for(const key in ups)if(ups[key].v)ups[key].v[DI.no]=String(no++);}
+    await F.api.update(pref(""),ups);closeOcr();S.tab="dep";S.q="";S.limit=PAGE;const q=document.getElementById("pSearch");if(q)q.value="";draw();
     toast(`입금확인 ${m+n}건을 채웠습니다.${m?` 요청 확인 ${m}건`:""}${n?` · 새 줄 ${n}건`:""}`);}
   catch(e){console.error(e);toast(failMsg("저장하지 못했습니다.",e));}
 }
@@ -15429,8 +15397,7 @@ const CH={"전화주문":["전화주문"],"네이버":["네이버","네이버(V)
 const CHMAP={};for(const[k,v]of Object.entries(CH))v.forEach(x=>CHMAP[x]=k);
 
 /* ---------- 읽기: 파일·붙여넣기를 표(줄 배열)로 ---------- */
-const XLSX_SRC="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js";let xP=null;
-const xlsx=()=>window.XLSX?Promise.resolve(window.XLSX):(xP=xP||new Promise((res,rej)=>{const s=document.createElement("script");s.src=XLSX_SRC;s.onload=()=>res(window.XLSX);s.onerror=()=>{xP=null;rej(new Error("엑셀 읽기 기능을 불러오지 못했습니다."));};document.head.appendChild(s);}));
+const xlsx=()=>window.loadXlsx();
 /* zip 안의 엑셀 파일 꺼내기(상담내역 마감 파일이 zip으로 온다). 브라우저 기본 기능(DecompressionStream)만 쓴다. */
 async function unzip(buf){
   /* 크기는 중앙 목록에서 읽는다(CRM zip은 로컬 머리글에 크기가 0으로 적혀 있다) */
