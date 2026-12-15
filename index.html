@@ -13054,7 +13054,7 @@ function body(full){
   if(S.sel.size){const ks=new Set(shown.map(g=>g.key));let cut=0;for(const k of [...S.sel])if(!ks.has(k)){S.sel.delete(k);cut=1;}if(cut)selCheck();}
   /* 탭 건수는 한 번 돌며 같이 센다(2만 건을 다섯 번 거르지 않게) */
   let nDone=0,nOut=0,nVoc=0,sbTodo=0;for(const g of base){if(g.done)nDone++;if(g.out)nOut++;if(g.voc.length)nVoc++;if(g.needSb)sbTodo++;}
-  const tabs=[["todo","미처리",base.length-nDone],["done","처리완료",nDone],["out","반출",nOut],["voc","VOC",nVoc],["all","전체",base.length],["raw","상담 RAW",CONS.size]];
+  const tabs=[["todo","미처리",base.length-nDone],["done","처리완료",nDone],["out","반출",nOut],["voc","VOC",nVoc],["all","전체",base.length]];   /* 상담 RAW 탭은 숨김(2026-12-15). 자료·상담이력 태그·자료 올리기 연동은 그대로 */
   setH(document.getElementById("rTabs"),`<div class="v-tabs" role="tablist">${tabs.map(t=>`<button type="button" class="v-tab${S.tab===t[0]?" on":""}" role="tab" aria-selected="${S.tab===t[0]}" data-act="tab" data-v="${t[0]}">${t[1]}<small>${t[2]}</small>${t[0]==="done"&&sbTodo?`<span class="v-pill t-red r-sbn" title="사방넷 반품처리 안 한 건 ${sbTodo}건">사방넷 ${sbTodo}</span>`:""}</button>`).join("")}<button type="button" class="v-btn r-logbtn" data-act="log">수정기록</button></div>`);
   if(window.DBM)DBM.track("rtabs",document.getElementById("rTabs"),".v-tab small",e=>e.parentElement.dataset.v);
   if(S.tab==="raw"){rawView(b,all);return;}
