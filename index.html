@@ -14049,7 +14049,7 @@ function chunksOf(chars,h){
   const out=[];
   for(let p of parts){const t=p.map(q=>q.c).join(""),m=t.match(SPLIT);
     if(m){const k=m[1]?m[1].length:t.length-m[2].length;out.push(p.slice(0,k),p.slice(k));}else out.push(p);}
-  return out.filter(p=>p.length).map(p=>{const t=p.map(q=>q.c).join("").normalize("NFC");return {t,x0:p[0].x,x1:p[p.length-1].x,k:MONEY.test(t)?"n":DATE.test(t)?"d":"t"};});
+  return out.filter(p=>p.length).map(p=>{const t=p.map(q=>q.c).join("").normalize("NFC");return {t,x0:p[0].x,x1:p[p.length-1].x,k:MONEY.test(t)?"n":DATE.test(t)?"d":/^\d[\d,.]*\d$/.test(t)?"b":"t"};});   /* b = 글자가 빠진 숫자("189,00"): 금액으로도 적요로도 안 씀 */
 }
 const numOf=t=>Number(t.replace(/[,.]/g,""));
 /* 줄마다 덩어리 목록(읽기 여러 번) → 적요·입금액·잔액.
@@ -14064,7 +14064,7 @@ function tableOf(R,h){
   const colOf=c=>c.k==="n"?num.findIndex(q=>Math.abs(q.x-c.x1)<tol):-1;
   const rows=body.map(runs=>{
     const vals=num.map((_,j)=>runs.map(cs=>{const m=cs.filter(c=>colOf(c)===j);return m.length?numOf(m[m.length-1].t):0;}));
-    const memos=runs.map(cs=>cs.filter(c=>colOf(c)<0&&c.k!=="d").map(c=>c.t).join(" ")).map(tidy).filter(Boolean);
+    const memos=runs.map(cs=>cs.filter(c=>colOf(c)<0&&c.k!=="d"&&c.k!=="b").map(c=>c.t).join(" ")).map(tidy).filter(Boolean);
     return {vals,memos};});
   const v1=(r,j)=>vote(r.vals[j]).v;
   let ai=-1,bi=-1;
@@ -14083,7 +14083,7 @@ function tableOf(R,h){
   /* 한 번 읽기가 숫자를 놓치면 0이 들어온다: 0이 아닌 값이 있으면 그것끼리 다수결(이때 '확인 필요') */
   const pick=a=>{const nz=a.filter(x=>x>0);return vote(nz.length?nz:a);};
   return {head:head>=0,rows:rows.map(r=>{const am=ai>=0?r.vals[ai]:[],a=pick(am);
-    return {memo:vote(r.memos).v||"",memos:r.memos,amt:a.v||0,amts:new Set(am),sure:a.n===am.length,bal:bi>=0&&bi!==ai?pick(r.vals[bi]).v||0:0};})};
+    return {memo:vote(r.memos).v||"",memos:r.memos,amt:a.v||0,amts:new Set(am),sure:a.n*2>am.length,bal:bi>=0&&bi!==ai?pick(r.vals[bi]).v||0:0};})};
 }
 const tidy=s=>s.replace(/[|¦_~`'"“”‘’]/g," ").replace(/(?<=[가-힣])\s+(?=[가-힣])/g,"").replace(/\s+/g," ").trim();
 const vote=a=>{const m=new Map();for(const x of a)m.set(x,(m.get(x)||0)+1);let b=null,n=0;for(const [k,c] of m)if(c>n){b=k;n=c;}return {v:b,n};};
@@ -14102,7 +14102,7 @@ console.assert((()=>{/* 칸 너비 100, 숫자는 오른쪽 정렬·글자는 �
   return a.head&&a.rows[0].memo==="홍길동"&&a.rows[0].amt===50000&&a.rows[2].amt===39000&&a.rows[2].bal===1239000
     &&!b.head&&b.rows[1].amt===327103&&b.rows[1].memo==="Toss정산1215"&&b.rows[2].amt===0&&b.rows[3].amt===55552
     &&c.head&&c.rows[0].amt===1181984&&c.rows[1].memo==="(주)카카오(c)"&&c.rows[2].amt===79000&&c.rows[2].memo==="김해옥"
-    &&tableOf([[...ch(L("입금액","적요")),...ch(L("입금액","적요"))],[[],...ch(L("16,050","퀸잇"))],[...ch(L("189,000","황연희")),...ch(L("189,000","황연희"))]],12).rows[0].amt===16050;})(),"OCR 표 칸 고르기 자가 점검 실패");
+    &&tableOf([[...ch(L("입금액","적요")),...ch(L("입금액","적요"))],[...ch(L("16,05","퀸잇")),...ch(L("16,050","퀸잇"))],[...ch(L("189,000","황연희")),...ch(L("189,000","황연희"))]],12).rows[0].amt===16050&&tableOf([[...ch(L("입금액","적요")),...ch(L("입금액","적요"))],[...ch(L("16,05","퀸잇")),...ch(L("16,050","퀸잇"))],[...ch(L("189,000","황연희")),...ch(L("189,000","황연희"))]],12).rows[0].memo==="퀸잇";})(),"OCR 표 칸 고르기 자가 점검 실패");
 /* 잔액 검산: 위→아래가 시간 순이면 이번 잔액 - 앞 잔액 = 입금액, 최신이 위면 반대. 맞는 방향을 골라,
    검산 금액이 이 줄을 읽은 후보 중에 있을 때만 그 금액으로 정하고 '검산됨' 표시(잔액을 잘못 읽어 맞는 금액을 바꾸지 않게). */
 function checkBalance(rows){
@@ -14117,9 +14117,10 @@ console.assert((()=>{const R=(amt,bal,a2)=>({memo:"",amt,amts:new Set([amt,a2||a
   /* 잔액 하나를 잘못 읽어도(2,066,950 → 2,066,350) 맞게 읽은 금액은 그대로 */
   const s=checkBalance([R(189000,1739847),R(327103,2066350),R(16050,2083000),R(55552,2138552)]);
   return r[3].amt===55552&&r[3].ok&&r[1].ok&&!r[0].ok&&r[0].amt===183000&&s[1].amt===327103&&!s[1].ok&&s[2].amt===16050&&!s[2].ok&&s[3].ok;})(),"OCR 잔액 검산 자가 점검 실패");
-/* 캡쳐 → 줄 목록. 줄마다 두 가지 크기로 읽어 다수결(둘이 다르면 '확인 필요'). */
+/* 캡쳐 → 줄 목록. 줄마다 세 가지 크기로 읽어 다수결(셋 중 둘 이상 같지 않으면 '확인 필요').
+   모델이 "000"처럼 같은 글자가 이어지면 가끔 하나를 빠뜨려서, 한 번 틀려도 나머지 둘로 정한다. */
 async function readCapture(cv,onPct){
-  const M=await recModel(),B=bandsOf(cv),V=[{fill:.8},{fill:.6}],R=[];
+  const M=await recModel(),B=bandsOf(cv),V=[{fill:.8},{fill:.7},{fill:.6}],R=[];
   const hs=B.map(b=>b.h).sort((a,b)=>a-b),h=hs[hs.length>>1]||12;
   for(const b of B){const runs=[];for(const v of V)runs.push(chunksOf(await recLine(M,cv,b,v),b.h));R.push(runs);if(onPct)onPct(R.length/B.length);}
   const t=tableOf(R,h);return {head:t.head,rows:checkBalance(t.rows)};
