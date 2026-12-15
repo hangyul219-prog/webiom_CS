@@ -12062,6 +12062,16 @@ document.getElementById("vocTemplateBtn").addEventListener("click",async e=>{
 #retApp .r-qf{height:32px;border-radius:6px;max-width:130px}
 #retApp .v-table-wrap{max-height:calc(100vh - 430px)}
 #retApp .v-table td{vertical-align:top}
+#retApp .r-cbar{display:flex;align-items:flex-start;gap:8px;margin:0 0 10px}
+#retApp .r-cbar .v-save{line-height:1.6}
+#retApp .r-ctab tr.r-crow{cursor:pointer}
+#retApp .r-ctab td{max-width:340px;overflow:hidden;text-overflow:ellipsis}
+#retApp .r-consm{width:min(760px,calc(100vw - 32px))}
+#retApp .r-cons-list{max-height:min(66vh,640px);overflow:auto;display:grid;gap:14px}
+#retApp .r-cons{border-top:1px solid var(--line,#e5e5ea);padding-top:10px}
+#retApp .r-cons:first-child{border-top:0;padding-top:0}
+#retApp .r-cons h3{font-size:13px;font-weight:600;margin:8px 0 4px}
+#retApp .r-cons-t{white-space:pre-wrap;word-break:break-word;font-size:14px;line-height:1.6}
 #retApp .v-table th,#retApp .v-table tbody tr,#retApp .v-simple tbody tr{cursor:default}
 #retApp{--r-memo:#fff6d4}
 :root[data-theme="dark"] #retApp{--r-memo:#3a3217}
@@ -12373,7 +12383,7 @@ function start(){
     const s=JSON.stringify(p.map(x=>[x.by,x.sel,x.n||0,x.act||null]));if(s===peerSig)return;peerSig=s;peers=p;peerDraw();},e=>console.error("returns presence sync failed",e));
   const unP=F.api.onValue(rref("options/picks"),snap=>{const v=snap.val();picks=(Array.isArray(v)?v:Object.values(v||{})).filter(s=>typeof s==="string"&&s);draw();},e=>console.error("returns picks sync failed",e));
   /* 로그아웃하면 구독을 끊고 화면의 자료를 지운다. */
-  F.unsubs.push(()=>{offs.forEach(f=>f());unP();unPeer();leaveMe();peers=[];PM=new Map();peerSig="";picks=[];if(unV)unV();unV=null;S.started=false;S.loaded=false;S.sel.clear();S.open.clear();S.copy=null;S.pin=null;items=new Map();GM.clear();KOF.clear();dirty.clear();ver++;G=new Map();vocIdx=new Map();vocSig="";badge();if(root){close();main.innerHTML="";}});
+  F.unsubs.push(()=>{offs.forEach(f=>f());unP();unPeer();leaveMe();peers=[];PM=new Map();peerSig="";picks=[];if(unV)unV();unV=null;if(unC)unC();unC=null;CONS=new Map();consIdx=new Map();S.started=false;S.loaded=false;S.sel.clear();S.open.clear();S.copy=null;S.pin=null;items=new Map();GM.clear();KOF.clear();dirty.clear();ver++;G=new Map();vocIdx=new Map();vocSig="";badge();if(root){close();main.innerHTML="";}});
 }
 /* VOC 자료는 반품 화면을 처음 열 때부터 읽는다. VOC 화면과 같은 조건(최근 5000건)이다. */
 let unV=null,vocSig="";
@@ -12401,6 +12411,36 @@ const vocOf=g=>{const out=new Map();
     const b=ordBase(o);if(!b)continue;
     for(const x of vocIdx.get(BASE+b)||[])if(!out.has(x.id)&&g.lines.some(l=>nameLike(l.customer,x.customer)))out.set(x.id,x);}
   return [...out.values()];};
+/* ---------- 상담 RAW: 반품 관련 상담이력(CRM 상담이력 엑셀·zip). returns/consult/<id> {d 상담 시간,n 고객명,o 주문번호,p 상품명,ch 채널명,w 상담 담당,a 상담 내용,s 처리 내용,by,at}
+   반품과 주문번호(꼬리 뗀 것 포함, VOC와 같은 기준)가 같고 고객명이 비슷하면 고객명 아래에 '상담이력' 태그를 단다. 카드번호 같은 다른 칸은 저장하지 않는다. */
+let CONS=new Map(),consIdx=new Map(),unC=null;
+function startCons(){
+  const F=fb();if(!F||unC)return;
+  unC=F.api.onValue(rref("consult"),snap=>{const v=snap.val()||{},m=new Map();CONS=new Map(Object.entries(v));
+    for(const [id,c] of CONS){const o=String(c&&c.o||"").trim();if(!o)continue;for(const k of new Set([o,...(ordBase(o)?[BASE+ordBase(o)]:[])])){if(!m.has(k))m.set(k,[]);m.get(k).push(id);}}
+    consIdx=m;draw();},e=>console.error("returns consult sync failed",e));
+}
+const consOf=g=>{const out=new Set();
+  for(const o of g.orders){if(!o)continue;for(const k of [o,BASE+ordBase(o)])for(const id of consIdx.get(k)||[])if(g.lines.some(l=>nameLike(l.customer,CONS.get(id).n)))out.add(id);}
+  return [...out];};
+/* 제목 행(처음 5줄 안)에서 칸을 찾아 상담 목록으로. 고객명·주문번호 칸이 없으면 null. */
+const CCOL={no:/^(번호|상담\s*번호|접수\s*번호)$/,n:/^(고객명|이름|성명)$/,o:/^주문\s*번호$/,d:/^(상담|접수)\s*(시간|일시|일자)$/,p:/^(상품명|제품명)$/,ch:/^채널명$/,w:/^상담\s*담당$/,a:/^상담\s*내용$/,s:/^처리\s*내용$/};
+const consDate=v=>{const t=String(v||"").trim(),m=t.match(/^(\d{4})-?(\d{2})-?(\d{2})(?:[ T](\d{2}):(\d{2}))?/);return m?`${m[1]}-${m[2]}-${m[3]}${m[4]?` ${m[4]}:${m[5]}`:""}`:t.slice(0,16);};
+function consRows(rows){
+  const cell=c=>String(c??"").trim(),hi=rows.slice(0,5).findIndex(r=>r.some(c=>CCOL.o.test(cell(c)))&&r.some(c=>CCOL.n.test(cell(c))));
+  if(hi<0)return null;
+  const col={};for(const [k,re] of Object.entries(CCOL))col[k]=rows[hi].findIndex(c=>re.test(cell(c)));
+  const out=[],ids=new Set();
+  for(const r of rows.slice(hi+1)){const g=k=>col[k]>=0?cell(r[col[k]]):"";
+    const c={d:consDate(g("d")),n:g("n"),o:g("o"),p:g("p"),ch:g("ch"),w:g("w"),a:g("a"),s:g("s")};
+    if(!c.n&&!c.o&&!c.a)continue;
+    for(const k of Object.keys(c))if(!c[k])delete c[k];
+    const no=g("no").replace(/[.#$\/\[\]]/g,"_");c.id="c"+(no||hash([c.d,c.n,c.o,c.a].join("|")));
+    if(!ids.has(c.id)){ids.add(c.id);out.push(c);}}
+  return out;
+}
+console.assert((()=>{const r=consRows([["번호","고객명","상담 시간","카드번호","주문번호","상담 내용","처리 내용"],["101","홍길동","20240102","1234-5678","A1_1","반품 문의","회수 접수"],["102","김철수","2026-12-15 17:01:02","","","교환",""],["","","","","","",""]]);
+  return r.length===2&&r[0].id==="c101"&&r[0].d==="2024-01-02"&&r[1].d==="2026-12-15 17:01"&&!("o" in r[1])&&!JSON.stringify(r).includes("1234-5678")&&consRows([["a","b"]])===null;})(),"상담 RAW 읽기 자가 점검 실패");
 console.assert(ordBase("20240119649308001001001")==="20240119649308"&&ordBase("20240119649308001001")==="20240119649308"&&ordBase("20240119649308001")==="20240119649308001"&&ordBase("20240119649308001001001_1")==="20240119649308"&&ordBase("20261019421436-001-001-001")==="20261019421436"&&ordBase("20261019421436_2")==="20261019421436"&&ordBase("20261019421436")==="20261019421436"
   &&nameLike("오*희","오정희")&&nameLike("오정희","오정희")&&!nameLike("오*희","김정희")&&!nameLike("오*희","오정")&&nameLike("한*스 (한*스 드림)","한누스")&&!nameLike("","오정희"),"VOC 연결 기준 자가 점검 실패");
 /* 왼쪽 메뉴 "반품 관리" 옆 미처리 건수. 기준일을 넘긴 반품이 있으면 빨갛게 한다. */
@@ -12676,7 +12716,7 @@ function askOut(g){uiPrompt("반출\n몇 개 반출했나요? 숫자만 입력�
 /* 묶음은 늘 들고 있고, 바뀐 줄(dirty)이 든 묶음만 다시 계산한다. VOC 연결·날짜가 바뀌면 전부 다시 계산한다.
    GM: 묶음 키 → 묶음, KOF: 줄 id → 묶음 키, ver: 줄이 바뀔 때마다 1씩 오른다. */
 const GM=new Map(),KOF=new Map(),dirty=new Set();
-let ver=0,gVer=-1,gVoc=null,gDay="",gMemo=[],searchT=0,baseMemo=null,gResort=true;
+let ver=0,gVer=-1,gVoc=null,gCons=null,gDay="",gMemo=[],searchT=0,baseMemo=null,gResort=true;
 /* 묶음의 순서·포함 여부를 정하는 값 전부: 기본 정렬 키, 화면에 띄우는지, 지금 조건(검색·필터·열 머리 필터)에 맞는지, 열 머리로 고른 정렬 칸 값 */
 const sortSig=g=>{const so=window.TK?(JSON.parse(TK.stateKey("returns"))[1]||null):null;
   return [g.date,g.seller,g.memo.length,g.no,g.done||g.date>=TODO_FROM,matches(g),so?retVal(g,so.i):""].join("\u0001");};
@@ -12687,13 +12727,13 @@ function calc(g){
   g.memo=uniq(L.map(l=>String(l.memo||"").trim())).filter(m=>!MEMO_SKIP.test(m));
   g.result=g.done?uniq(L.map(l=>l.result)).join(", "):"";
   g.home=!g.seller.trim()||L.some(l=>l.sellerAuto)||isHomeshop(g.seller)||NO_SB.test(g.seller);g.sb=   /* home: 사방넷 처리가 필요 없는 반품(HOMESHOP_LIST 홈쇼핑·네이버·쿠팡로켓·판매처 공란·반품메모로 채운 판매처) */L.every(l=>l.sabangAt);g.needSb=g.done&&!g.home&&!g.sb;
-  g.age=g.done?0:ageOf(g.date);g.orders=uniq(L.map(l=>String(l.orderNo||"").trim()));g.voc=vocOf(g);
+  g.age=g.done?0:ageOf(g.date);g.orders=uniq(L.map(l=>String(l.orderNo||"").trim()));g.voc=vocOf(g);g.cons=consOf(g);
   const ol=L.find(l=>Number(l.outN)>0);g.out=ol?Number(ol.outN):0;g.outL=ol||null;   /* 반출 표시 */
 }
 function groups(){
   const day=todayIso();
-  if(gVer===ver&&gVoc===vocIdx&&gDay===day)return gMemo;
-  const touched=new Set(),full=gVoc!==vocIdx||gDay!==day,was=new Map();
+  if(gVer===ver&&gVoc===vocIdx&&gCons===consIdx&&gDay===day)return gMemo;
+  const touched=new Set(),full=gVoc!==vocIdx||gCons!==consIdx||gDay!==day,was=new Map();
   /* 처리결과만 바뀌면 2만 건을 다시 거르고 정렬하지 않도록(body의 baseMemo), 바뀌는 묶음의 '정렬·거르기에 쓰는 값'을 바꾸기 전에 적어 둔다.
      묶음이 새로 생기거나 없어지거나, 그 값이 하나라도 바뀌면 gResort를 켠다. */
   if(!full&&!gResort)for(const id of dirty){const ok=KOF.get(id);if(ok==null){gResort=true;break;}if(!was.has(ok))was.set(ok,sortSig(GM.get(ok)));}
@@ -12706,7 +12746,7 @@ function groups(){
   dirty.clear();
   for(const k of full?GM.keys():touched){const g=GM.get(k);if(!g)continue;if(g.lines.length)calc(g);else GM.delete(k);}
   if(full)gResort=true;else if(!gResort)for(const k of touched){const g=GM.get(k);if(!g||!was.has(k)||was.get(k)!==sortSig(g)){gResort=true;break;}}
-  gVer=ver;gVoc=vocIdx;gDay=day;aux=null;
+  gVer=ver;gVoc=vocIdx;gCons=consIdx;gDay=day;aux=null;
   /* 이 날짜보다 이전 반품 중 미처리인 것은 화면에 띄우지 않는다(서버 자료는 그대로 둔다). */
   return gMemo=[...GM.values()].filter(g=>g.done||g.date>=TODO_FROM);
 }
@@ -12921,6 +12961,37 @@ const setH=(el,h)=>{if(el&&el._h!==h){el._h=h;el.innerHTML=h;}};
 const setBar=h=>{const el=document.getElementById("rBar");setH(el,h&&el&&el._h?h.replace('class="v-bulkbar','class="v-bulkbar r-still'):h);};
 /* 탭·필터·검색·정렬을 바꿀 때: 화면에 붙잡아 둔 반품을 놓고 조건대로 새로 뽑는다. full이면 표를 처음부터 다시 그린다(표 설정 기본값 재기). */
 function refresh(full){S.pin=null;body(full);}
+/* 상담 RAW 탭: 넣어 둔 상담이력 목록(최근 상담부터). 검색창은 고객명·주문번호·상품·내용에서 찾는다. 줄을 누르면 전체 내용을 본다. */
+function rawView(b,all){
+  b._head=null;setBar("");
+  const linked=new Set();for(const g of all)for(const id of g.cons)linked.add(id);
+  const q=qnorm(S.q),list=[...CONS].map(([id,c])=>({id,...c})).filter(c=>!q||[c.n,c.o,c.p,c.ch,c.a,c.s].some(x=>qnorm(x).includes(q))).sort((x,y)=>String(y.d||"").localeCompare(String(x.d||"")));
+  const bar=`<div class="r-cbar"><span class="v-save">반품 관련 상담이력 <b>${CONS.size.toLocaleString()}</b>건 · 반품과 연결 <b>${linked.size.toLocaleString()}</b>건. 주문번호가 같고 고객명이 비슷한 반품의 고객명 아래에 '상담이력' 태그가 붙습니다.<br>CRM 상담이력 zip·엑셀을 불러오거나, 엑셀에서 제목 행까지 복사해 이 탭에서 Ctrl+V 하세요. 이미 있는 상담(같은 번호)은 건너뜁니다.</span><span class="v-spacer"></span><button type="button" class="v-btn primary" data-act="cons-file">${ic("up")}파일 불러오기</button>${CONS.size?`<button type="button" class="v-btn" data-act="cons-clear">모두 지우기</button>`:""}</div>`;
+  if(!list.length){b.innerHTML=bar+`<div class="v-blank"><b>${CONS.size?"조건에 맞는 상담이 없습니다":"아직 넣은 상담이력이 없습니다"}</b>${CONS.size?"검색어를 바꿔보세요.":"CRM에서 반품문의 상담이력을 내려받아 불러오세요."}</div>`;return;}
+  const cut=t=>esc(String(t||"").replace(/\s+/g," ").slice(0,140));
+  b.innerHTML=bar+`<div class="v-table-wrap"><table class="v-table r-ctab"><thead><tr><th>상담 시간</th><th>고객명</th><th>주문번호</th><th>채널·상품</th><th>상담 내용</th><th>처리 내용</th><th>반품</th></tr></thead><tbody>${list.slice(0,S.limit).map(c=>`<tr class="r-crow" data-act="cons-row" data-v="${esc(c.id)}" tabindex="0" title="눌러서 전체 내용 보기"><td class="r-fit">${esc(c.d||"")}</td><td class="r-fit">${esc(c.n||"")}</td><td class="r-fit">${esc(c.o||"")}</td><td>${esc([c.ch,c.p].filter(Boolean).join(" · "))}</td><td>${cut(c.a)}</td><td>${cut(c.s)}</td><td class="r-fit">${linked.has(c.id)?'<span class="v-pill t-blue">연결됨</span>':""}</td></tr>`).join("")}</tbody></table></div><div id="rFoot">${list.length>S.limit?`<button type="button" class="v-more" data-act="more">${(list.length-S.limit).toLocaleString()}건 더 보기</button>`:""}<div class="v-save" style="padding:8px 2px">${list.length.toLocaleString()}건</div></div>`;
+}
+/* 상담이력 넣기: 새 상담만 확인을 받고 한 번에 저장한다. */
+async function importCons(rows){
+  const F=fb();if(!F){toast("서버에 연결되는 중입니다.");return;}
+  const r=consRows(rows);if(!r){toast("제목 행에서 '고객명'과 '주문번호' 칸을 찾지 못했습니다. CRM 상담이력 양식 그대로 넣어주세요.");return;}
+  const fresh=r.filter(c=>!CONS.has(c.id)),dup=r.length-fresh.length,noOrd=fresh.filter(c=>!c.o).length;
+  if(!fresh.length){toast(`새로 넣을 상담이 없습니다${dup?` (이미 있음 ${dup.toLocaleString()}건)`:""}.`);return;}
+  if(!await uiConfirm(`상담 ${fresh.length.toLocaleString()}건을 상담 RAW에 넣습니다.${dup?`\n이미 있는 ${dup.toLocaleString()}건은 건너뜁니다.`:""}${noOrd?`\n그중 ${noOrd.toLocaleString()}건은 주문번호가 없어 반품과 연결되지 않습니다.`:""}`,{ok:"넣기"}))return;
+  const by=who(),at=F.api.serverTimestamp(),ups={};for(const {id,...c} of fresh)ups["consult/"+id]={...c,by,at};
+  try{await F.api.update(rref(),ups);toast(`상담 ${fresh.length.toLocaleString()}건을 넣었습니다.`);}catch(e){console.error(e);toast(failMsg("상담 RAW를 저장하지 못했습니다.",e));}
+}
+function consFile(){const f=document.createElement("input");f.type="file";f.accept=".zip,.xlsx,.xls,.csv";
+  f.onchange=async()=>{const x=f.files[0];if(!x)return;try{const t=await window.readTableFile(x);await importCons(t.rows);}catch(e){console.error(e);toast(e.message||"파일을 읽지 못했습니다.");}};f.click();}
+function openCons(ids){
+  closeCons();const cs=ids.map(id=>CONS.get(id)).filter(Boolean).sort((a,b)=>String(b.d||"").localeCompare(String(a.d||"")));if(!cs.length)return;
+  const w=document.createElement("div");w.className="v-modal-wrap";w.id="rCons";
+  w.innerHTML=`<div class="v-modal r-modal r-consm" role="dialog" aria-modal="true" aria-label="상담이력"><h2>상담이력${cs.length>1?` ${cs.length}건`:""}</h2>
+    <div class="r-cons-list">${cs.map(c=>`<section class="r-cons"><p class="v-save">${esc([c.d,c.n,c.o&&"주문번호 "+c.o,c.ch,c.p,c.w&&"상담 "+c.w].filter(Boolean).join(" · "))}</p><h3>상담 내용</h3><div class="r-cons-t">${esc(c.a||"(없음)")}</div><h3>처리 내용</h3><div class="r-cons-t">${esc(c.s||"(없음)")}</div></section>`).join("")}</div>
+    <div class="r-foot"><button type="button" class="v-btn" data-act="cons-close">닫기</button></div></div>`;
+  root.appendChild(w);w.querySelector("[data-act=cons-close]").focus();
+}
+function closeCons(){document.getElementById("rCons")?.remove();}
 const KO=new Intl.Collator("ko").compare;   /* localeCompare(…,"ko")는 부를 때마다 비교기를 새로 만들어 2만 건 정렬이 몇 배 느리다 */
 /* 줄 위치(표 안 위·아래, 펼친 줄 포함). 그린 뒤 브라우저가 어차피 배치를 마친 다음에 읽어 두어, 줄이 빠질 때 배치를 다시 계산하지 않고 미끄러뜨린다. */
 let rowPos=new WeakMap(),posT=0;
@@ -12966,9 +13037,10 @@ function body(full){
   if(S.sel.size){const ks=new Set(shown.map(g=>g.key));let cut=0;for(const k of [...S.sel])if(!ks.has(k)){S.sel.delete(k);cut=1;}if(cut)selCheck();}
   /* 탭 건수는 한 번 돌며 같이 센다(2만 건을 다섯 번 거르지 않게) */
   let nDone=0,nOut=0,nVoc=0,sbTodo=0;for(const g of base){if(g.done)nDone++;if(g.out)nOut++;if(g.voc.length)nVoc++;if(g.needSb)sbTodo++;}
-  const tabs=[["todo","미처리",base.length-nDone],["done","처리완료",nDone],["out","반출",nOut],["voc","VOC",nVoc],["all","전체",base.length]];
+  const tabs=[["todo","미처리",base.length-nDone],["done","처리완료",nDone],["out","반출",nOut],["voc","VOC",nVoc],["all","전체",base.length],["raw","상담 RAW",CONS.size]];
   setH(document.getElementById("rTabs"),`<div class="v-tabs" role="tablist">${tabs.map(t=>`<button type="button" class="v-tab${S.tab===t[0]?" on":""}" role="tab" aria-selected="${S.tab===t[0]}" data-act="tab" data-v="${t[0]}">${t[1]}<small>${t[2]}</small>${t[0]==="done"&&sbTodo?`<span class="v-pill t-red r-sbn" title="사방넷 반품처리 안 한 건 ${sbTodo}건">사방넷 ${sbTodo}</span>`:""}</button>`).join("")}<button type="button" class="v-btn r-logbtn" data-act="log">수정기록</button></div>`);
   if(window.DBM)DBM.track("rtabs",document.getElementById("rTabs"),".v-tab small",e=>e.parentElement.dataset.v);
+  if(S.tab==="raw"){rawView(b,all);return;}
   if(!shown.length){
     b._head=null;
     setH(b,!items.size?`<div class="v-blank"><b>아직 등록된 반품이 없습니다</b>엑셀에서 반품 내역 행을 복사한 뒤 이 화면에서 Ctrl+V 하세요.<br><button type="button" class="v-btn primary" data-act="paste">${ic("up")}붙여넣기 등록</button></div>`
@@ -12983,12 +13055,13 @@ function body(full){
   const by=(name,ts)=>name||ts?esc([name,fmtTs(ts)].filter(Boolean).join(" · ")):"";
   const rows=shown.slice(0,S.limit).map(g=>{
     const k=esc(g.key),memo=many(g,"memo").join(", ");
+    const cons=g.cons.length?`<button type="button" class="v-pill t-blue r-voc" data-act="cons" data-v="${k}" title="반품 관련 상담이력 ${g.cons.length}건 보기">상담이력${g.cons.length>1?" "+g.cons.length:""}</button>`:"";
     const voc=g.voc.length?`<button type="button" class="v-pill t-purple r-voc" data-act="voc" data-v="${esc(g.voc[0].id)}" title="같은 주문번호 VOC ${esc(g.voc.map(x=>x.code).join(", "))} 열기">VOC${g.voc.length>1?" "+g.voc.length:""}</button>`:"";
     return [g.key,`<tr class="r-row${S.sel.has(g.key)?" sel":""}${S.copy&&S.copy.key===g.key?" r-src":""}${PM.has(g.key)?`" style="--pc:${peerColor(PM.get(g.key).keys().next().value)}`:""}" data-row="${k}" data-seen="${esc(sig(g))}">
     <td class="sticky c1 v-pick"><input type="checkbox" data-sel="${k}" aria-label="${esc(fmtDate(g.date)+" "+g.no+"번")} 선택"${S.sel.has(g.key)?" checked":""}></td>
     <td class="r-fit r-dt"><span title="${fmtDate(g.date)}${g.done?"":` · 반품일부터 ${g.age}일 지남`}"${!g.done&&g.age>AGED?' class="r-late"':""}>${fmtDate(g.date).slice(2)}${!g.done&&g.age>AGED?`<span class="sr-only">, ${g.age}일 지남</span>`:""}</span></td>
     <td class="r-sel r-box" data-act="box-edit" tabindex="0" data-v="${k}" title="${esc(g.seller)} · 눌러서 판매처·주문번호·송장 수정">${g.seller?(([m,...s])=>`<b>${esc(m)}</b>${s.length?`<small>${esc(s.join(" "))}</small>`:""}`)(g.seller.split("_")):""}</td>
-    <td class="r-fit r-cust r-ed" data-act="ed-cust" tabindex="0" data-v="${k}" title="${esc(many(g,"customer").join(", "))} · 눌러서 수정">${esc(many(g,"customer").join(", "))}${histChip(g)}${voc?`<div class="r-tags">${voc}</div>`:""}</td>
+    <td class="r-fit r-cust r-ed" data-act="ed-cust" tabindex="0" data-v="${k}" title="${esc(many(g,"customer").join(", "))} · 눌러서 수정">${esc(many(g,"customer").join(", "))}${histChip(g)}${cons||voc?`<div class="r-tags">${cons}${voc}</div>`:""}</td>
     <td class="r-fit r-prod">${g.lines.map(l=>`<div class="r-ed" role="button" data-act="ed-prod" tabindex="0" data-v="${k}" data-id="${esc(l.id)}" title="${esc(l.product)} · 눌러서 수정">${esc(l.product)}</div>`).join("")}</td>
     <td class="r-fit r-qty">${g.lines.map(l=>`<div class="r-ed" role="button" data-act="ed-qty" tabindex="0" data-v="${k}" data-id="${esc(l.id)}" title="눌러서 수량 수정">${esc(l.qty||"")}</div>`).join("")}</td>
     <td class="r-memo${g.memo.length?" on":""}" data-act="memo" tabindex="0" data-v="${k}" title="눌러서 반품메모 수정">${esc(memo)}${(ml=>ml?`<span class="r-memoby" title="${esc(by(ml.memoBy,ml.memoAt))} 수정">수정 · ${esc(ml.memoBy||"")}</span>`:"")(g.lines.find(l=>l.memoAt))}</td>
@@ -13123,6 +13196,7 @@ function build(){
     if(e.target.id==="rPaste"){if(bg)closePaste();return;}
     if(e.target.id==="rLog"){if(bg)closeLog();return;}
     if(e.target.id==="rBoxEd"){if(bg)closeBoxEdit();return;}
+    if(e.target.id==="rCons"){if(bg)closeCons();return;}
     const el=e.target.closest("[data-act]");
     if(!el)return;
     /* 두 번 누르기의 두 번째 클릭은 처리 버튼에서 무시한다(처리 직후 같은 자리에 생긴 다른 버튼이 눌리지 않게). */
@@ -13131,6 +13205,11 @@ function build(){
     switch(el.dataset.act){
       case "help":S.help=!S.help;el.setAttribute("aria-expanded",S.help);root.querySelector(".r-helpbox").hidden=!S.help;break;
       case "voc":{const w=root.querySelector(".v-table-wrap");backPos={y:scrollY,t:w?w.scrollTop:0};close();if(typeof window.vocOpenDetail==="function")window.vocOpenDetail(v,true);}break;
+      case "cons":if(g)openCons(g.cons);break;
+      case "cons-row":openCons([v]);break;
+      case "cons-close":closeCons();break;
+      case "cons-file":consFile();break;
+      case "cons-clear":uiConfirm(`상담 RAW ${CONS.size.toLocaleString()}건을 모두 지웁니다. 되돌릴 수 없습니다.\n반품에 붙은 '상담이력' 태그도 모두 사라집니다.`,{ok:"모두 지우기"}).then(ok=>{if(ok)fb().api.set(rref("consult"),null).then(()=>toast("상담 RAW를 지웠습니다."),e=>toast(failMsg("지우지 못했습니다.",e)));});break;
       case "xlsx":exportXlsx();break;
       case "paste":openPaste("");break;
       case "paste-close":closePaste();break;
@@ -13193,20 +13272,21 @@ function build(){
     if(!root.classList.contains("on")||document.getElementById("rPaste")||document.querySelector(".ui-dlg-wrap"))return;
     const a=document.activeElement;if(a&&/^(INPUT|TEXTAREA)$/.test(a.tagName))return;
     const text=e.clipboardData&&e.clipboardData.getData("text/plain");if(!text||!text.trim())return;
-    e.preventDefault();openPaste(text);
+    e.preventDefault();if(S.tab==="raw")importCons(parseTsv(text));else openPaste(text);
   });
   /* 반품 화면이 열려 있는 동안 FAQ 단축키가 동작하지 않게 한다. */
   window.addEventListener("keydown",e=>{
     /* 왼쪽 메뉴(화면 설정·시트 연동 등)의 키 입력은 그대로 둔다. */
     if(!root.classList.contains("on")||(e.target.closest&&e.target.closest(".side")))return;
     e.stopPropagation();
-    if((e.key==="Enter"||e.key===" ")&&!e.repeat&&e.target.matches?.("#retApp td[data-act][tabindex],#retApp div[data-act][tabindex]")){e.preventDefault();e.target.click();return;}
+    if((e.key==="Enter"||e.key===" ")&&!e.repeat&&e.target.matches?.("#retApp td[data-act][tabindex],#retApp div[data-act][tabindex],#retApp tr[data-act][tabindex]")){e.preventDefault();e.target.click();return;}
     if((e.ctrlKey||e.metaKey)&&!e.altKey&&!e.shiftKey&&(e.code==="KeyZ")&&!document.querySelector(".ui-dlg-wrap,#rPaste")&&!(e.target.closest&&e.target.closest("input,textarea,select,[contenteditable]"))){e.preventDefault();undo();return;}
     if(e.key!=="Escape"||document.querySelector(".ui-dlg-wrap"))return;
     const a=document.activeElement;
     if(document.getElementById("rPaste")){e.preventDefault();closePaste();}
     else if(document.getElementById("rLog")){e.preventDefault();closeLog();}
     else if(document.getElementById("rBoxEd")){e.preventDefault();closeBoxEdit();}
+    else if(document.getElementById("rCons")){e.preventDefault();closeCons();}
     else if(S.copy){e.preventDefault();S.copy=null;body();}
     else if(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))a.blur();
   },true);
@@ -13214,7 +13294,7 @@ function build(){
 function open(){
   if(!fb()){toast("서버에 연결되는 중입니다. 잠시 후 다시 눌러주세요.");return;}
   if(!root)build();
-  start();startVoc();
+  start();startVoc();startCons();
   if(typeof closeCatalog==="function")closeCatalog();
   if(typeof closePhone==="function")closePhone();
   root.classList.add("on");root.focus({preventScroll:true});window.scrollTo(0,0);S.pin=null;draw();
@@ -13223,7 +13303,7 @@ function open(){
 }
 function close(){
   if(!root||!root.classList.contains("on"))return;
-  closePaste();closeLog();closeBoxEdit();S.copy=null;root.classList.remove("on");leaveMe();
+  closePaste();closeLog();closeBoxEdit();closeCons();S.copy=null;root.classList.remove("on");leaveMe();
   if(typeof syncSideMenu==="function")syncSideMenu();
 }
 document.getElementById("openReturnBtn").addEventListener("click",open);
@@ -13599,6 +13679,7 @@ async function readTableFile(file){
   const rows=X.utils.sheet_to_json(ws,{header:1,raw:true,defval:""}).map(r=>r.map(c=>c instanceof Date?`${c.getFullYear()}-${pad(c.getMonth()+1)}-${pad(c.getDate())} ${pad(c.getHours())}:${pad(c.getMinutes())}`:String(c)));
   return {name,rows:rows.filter(r=>r.some(c=>c.trim()))};
 }
+window.readTableFile=readTableFile;
 function pickFile(cb){const f=document.createElement("input");f.type="file";f.accept=".zip,.xlsx,.xls,.csv";f.onchange=()=>{const x=f.files[0];if(x)cb(x);};f.click();}
 /* CRM 1건의 발송 대상을 엑셀로: 지금 화면의 정렬 순서 그대로. */
 async function exportDetail(){
