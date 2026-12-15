@@ -14843,6 +14843,8 @@ html:root:root:root :is(#homeApp,.dp-prod-list) .dp-track i{background:var(--bar
 html:root:root:root :is(#homeApp,.dp-prod-list) .dp-row.max .dp-track i{background:var(--c1)!important}
 html:root:root:root #homeApp .dp-wkb i.c{background:var(--c1)!important;opacity:.35}
 html:root:root:root #homeApp .dp-wkb i.c.max{opacity:1}
+html:root:root:root #homeApp .dp-wkb i{transition:opacity .12s}
+html:root:root:root #homeApp :is(.dp-wkc,.dp-yc):hover .dp-wkb i.c{opacity:1}
 html:root:root:root #homeApp .dp-legend i.c{background:var(--c1)!important}
 </style>
 <script id="dashScript">
@@ -14872,7 +14874,11 @@ const ms=s=>{s=Math.round(s||0);return Math.floor(s/60)+"분 "+pad(s%60)+"초";}
 const today=()=>iso(new Date());
 /* 2026 공휴일: 운영통계 엑셀 S열 + 엑셀에 빠진 대체공휴일(3/2·5/25·8/17·10/5). 다른 해는 주말만 뺀다. */
 const HOLI=new Set(["2026-01-01","2026-02-16","2026-02-17","2026-02-18","2026-03-01","2026-03-02","2026-05-05","2026-05-24","2026-05-25","2026-06-03","2026-08-15","2026-08-17","2026-09-24","2026-09-25","2026-09-26","2026-10-03","2026-10-05","2026-10-09","2026-12-25"]);
-const workDays=(a,b)=>{let n=0;for(let s=a;s<=b;s=addD(s,1)){const w=D(s).getDay();if(w&&w!==6&&!HOLI.has(s))n++;}return n;};
+/* 2027년부터는 부가기능 날짜 계산의 공휴일(2027년 표, 그 뒤는 규정 계산)을 쓰되 2026년 엑셀처럼 노동절·제헌절(대체 포함)은 영업일로 센다 */
+const isHoli=s=>{if(s<"2027")return HOLI.has(s);if(typeof XT_HOLIDAYS!=="object")return false;
+  const y=+s.slice(0,4),n=XT_HOLIDAYS[s]||(y>XT_HOLIDAY_YEARS[XT_HOLIDAY_YEARS.length-1]?xtRuleHolidays(y)[s]:"")||"";return !!n&&!/^(노동절|제헌절)/.test(n);};
+const workDays=(a,b)=>{let n=0;for(let s=a;s<=b;s=addD(s,1)){const w=D(s).getDay();if(w&&w!==6&&!isHoli(s))n++;}return n;};
+console.assert(workDays("2027-02-01","2027-02-14")===8&&workDays("2026-07-13","2026-07-19")===5&&workDays("2027-07-19","2027-07-19")===1&&workDays("2027-12-27","2027-12-27")===0,"운영통계: 영업일(공휴일) 계산이 틀림");
 /* 채널명 → 대표채널 (운영통계 엑셀 '채널변환' 표). 없으면 '기타'. */
 const CH={"전화주문":["전화주문"],"네이버":["네이버","네이버(V)"],"쿠팡":["쿠팡","쿠팡(V)"],
  "홈쇼핑":["롯데홈쇼핑(홈쇼핑)","NS홈쇼핑(홈쇼핑)","GS SHOP(홈쇼핑)","CJ온스타일(홈쇼핑)","현대홈쇼핑(홈쇼핑)","SK스토아(홈쇼핑)","홈앤쇼핑(홈쇼핑)","KT알파쇼핑(홈쇼핑)","신세계TV쇼핑(홈쇼핑)","쇼핑엔티(홈쇼핑)"],
@@ -14982,7 +14988,7 @@ function crmDays(rows){
 }
 function callDays(rows){const days={};for(const r of rows){const g=days[r.d]||(days[r.d]={n:0,s:0,ag:{}});g.n++;g.s+=r.s;const a=g.ag[r.ag]||(g.ag[r.ag]=[0,0]);a[0]++;a[1]+=r.s;}return days;}
 /* Firebase 키에 못 쓰는 글자(. # $ / [ ]) 바꾸기 */
-const fk=s=>String(s).replace(/[.#$/\[\]]/g,"_");
+const fk=s=>String(s).replace(/[.#$/\[\]\x00-\x1f\x7f]/g,"_");
 const fkObj=o=>{const r={};for(const[k,v]of Object.entries(o))r[fk(k)]=v;return r;};
 
 /* ---------- 자료 ---------- */
@@ -14996,8 +15002,18 @@ async function load(force){
     for(const src of ["pg","bank","term"])for(const x of Object.values((sv.tx||{})[src]||{})){if(!x||!x.d)continue;const g=day[x.d]||(day[x.d]={pg:0,bank:0,term:0,n:0});g[src]+=+x.a||0;g.n++;}
     S={day,ship:Object.values(sv.ship||{}).filter(x=>x&&x.d)};
     O={day:ov.day||{},call:ov.call||{}};
+    watchMeta();
   })();
   try{await loading;}finally{loading=null;}
+}
+/* 다른 사람이 자료를 올리면(meta/updatedAt) 열어 둔 화면도 다시 읽어 그린다. 내가 올리는 중(busy)에는 save()가 직접 다시 읽는다. */
+let unMeta=null;
+function watchMeta(){
+  if(unMeta||typeof api().onValue!=="function")return;
+  let first=true;
+  const off=api().onValue(ref("meta/updatedAt"),()=>{if(first){first=false;return;}if(busy||!S)return;load(true).then(()=>{if(shown()&&page)render();},e=>console.error(e));});
+  unMeta=()=>{off();unMeta=null;};
+  FBX.unsubs.push(()=>{if(unMeta)unMeta();});
 }
 const sumSales=(a,b)=>{let t=0;for(const[d,g]of Object.entries(S.day))if(d>=a&&d<=b)t+=g.pg+g.bank+g.term;return t;};
 const lastDate=o=>Object.keys(o).sort().pop()||"";
@@ -15027,6 +15043,37 @@ addEventListener("keydown",e=>{
 },true);
 /* 홈이 열릴 때마다 보던 쪽을 그린다 */
 const shown=()=>root.classList.contains("on")&&!document.body.classList.contains("auth-locked");
+/* ---------- 움직임(홈 첫 화면·VOC 대시보드와 같은 규칙) ----------
+   처음 그릴 때: 막대가 바닥(왼쪽)에서 차례로 자라고, 위 큰 숫자는 0에서 굴러 올라간다.
+   주·월을 바꾸거나 새 자료가 오면: 막대는 지금 길이에서 새 길이로 이어서, 큰 숫자는 자리마다 굴러서 바뀐다.
+   내용이 같으면 다시 그리지 않는다(열어 둔 달 고르기 상자가 닫히지 않게). */
+const RM=matchMedia("(prefers-reduced-motion: reduce)"),EO="cubic-bezier(.23,1,.32,1)",BARS=".dp-track>i,.dp-mc>i,.dp-wkb>i";
+const isX=i=>i.parentElement.classList.contains("dp-track");
+const txt1=b=>[...b.childNodes].find(x=>x.nodeType===3&&x.nodeValue.trim());
+const barKey=(i,n)=>{const h=i.closest(".dp-tile")?.querySelector(".dp-th>span"),c=i.closest(".dp-row,.dp-mc,.dp-wkc,.dp-yc"),l=c&&c.querySelector(".dp-k,em");
+  return (h&&h.firstChild?h.firstChild.nodeValue:"")+"|"+(l?l.textContent:n)+"|"+(i.classList.contains("l")?"l":"c");};
+function paint(el,html){
+  if(el._h===html)return;
+  const anim=!RM.matches&&!!el.offsetParent,first=!el._seen,was=new Map(),olds=[];
+  if(anim&&!first){
+    el.querySelectorAll(BARS).forEach((i,n)=>was.set(barKey(i,n),isX(i)?i.offsetWidth:i.offsetHeight));
+    el.querySelectorAll(".dp-cell>b").forEach(b=>{const o=b.querySelector(":scope>.dbm-odo"),x=txt1(b);olds.push(o?o.dataset.v:x?x.nodeValue.trim():null);});
+  }
+  el.innerHTML=html;el._h=html;el._seen=1;
+  if(!anim)return;
+  /* 모두 잰 다음 한꺼번에 움직인다(막대마다 재고 고치기를 번갈아 하면 막대 수만큼 배치를 다시 계산한다) */
+  const bars=[...el.querySelectorAll(BARS)].map((i,n)=>({i,x:isX(i),k:barKey(i,n)}));
+  bars.forEach(b=>b.s=b.x?b.i.offsetWidth:b.i.offsetHeight);
+  let n=0;
+  bars.forEach(({i,x,k,s})=>{
+    if(!s)return;
+    const o=was.get(k),f=o==null?0:o/s;
+    if(Math.abs(f-1)<.01)return;
+    i.style.transformOrigin=x?"left center":"center bottom";
+    i.animate([{transform:x?`scaleX(${f})`:`scaleY(${f})`},{transform:"none"}],{duration:first?600:520,delay:first?Math.min(n++,24)*18:0,easing:EO,fill:"backwards"});
+  });
+  if(window.DBM)el.querySelectorAll(".dp-cell>b").forEach((b,j)=>{const x=txt1(b);if(!x)return;const v=x.nodeValue.trim(),o=first?v.replace(/\d/g,"0"):olds[j];if(o!=null&&o!==v)DBM.rollNode(x,o,v);});
+}
 new MutationObserver(()=>{if(shown()&&page)render();}).observe(root,{attributes:true,attributeFilter:["class"]});
 
 /* ---------- 공통 조각 ---------- */
@@ -15072,7 +15119,7 @@ function renderSales(){
   const src={card:0,bank:0};for(const[d,g]of Object.entries(S.day))if(d>=a&&d<=e){src.card+=g.pg+g.term;src.bank+=g.bank;}
   const ship={};for(const x of S.ship)if(x.d>=a&&x.d<=e&&x.g==="일반주문")ship[x.p]=(ship[x.p]||0)+(+x.q||0);
   const shipTop=Object.entries(ship).sort((a,b)=>b[1]-a[1]).slice(0,5),shipT=Object.values(ship).reduce((a,b)=>a+b,0);
-  pS.innerHTML=`<div class="dp-wrap">${head("전화주문 매출",`${P.per} · 자료 ${L.replace(/-/g,".")}까지`,picker(P))}
+  paint(pS,`<div class="dp-wrap">${head("전화주문 매출",`${P.per} · 자료 ${L.replace(/-/g,".")}까지`,picker(P))}
   <section class="dp-strip">
     ${cell("매출",man(R),"원",`카드 ${man(src.card)}원 · 입금 ${man(src.bank)}원`,stack([["카드",src.card],["입금",src.bank]])).replace('<div class="dp-cell">',`<div class="dp-cell" data-tip="매출 ${md(a)}–${md(e)} · ${won(R)} · ${spl({c:src.card,k:src.bank})}">`)}
     ${cell("하루 평균",man(wdN?R/wdN:0),"원",`영업일 ${wdN}일 기준`)}
@@ -15086,7 +15133,7 @@ function renderSales(){
       <div class="dp-wk">${wk.map(([n,a,b,sa,sb],_,W)=>`<div class="dp-wkc" data-tip="${n}요일 · 지난주 ${won(a)} · ${spl(sa)} · 이번 주 ${won(b)} · ${spl(sb)}"><div class="dp-wkb"><i class="l" style="height:${a/wMax*100}%"></i><i class="c${b>0&&b===Math.max(...W.map(x=>x[2]))?" max":""}" style="height:${b/wMax*100}%"></i></div><em>${n}</em></div>`).join("")}</div></div>
     <div class="dp-tile dp-w2"><div class="dp-th"><span>출고 상위 5개 상품</span><em>${md(a)}–${md(e)}</em></div>${bars(shipTop,shipT,shipTop[0]?shipTop[0][1]:0,"dp-qty")}</div>
     <div class="dp-tile"><div class="dp-th"><span>매출이 가장 많았던 달</span></div>${bars(top5m.map(([m,v])=>[m.replace("-","."),v]),0,top5m[0]?top5m[0][1]:0,"dp-won")}</div>
-  </section></div>`;
+  </section></div>`);
 }
 
 /* ---------- CS 운영통계 ---------- */
@@ -15132,10 +15179,10 @@ function renderOps(){
     [cw.unit?`지난주 같은 기간 대비 ${cw.big}%`:"",cm.unit?`지난달 같은 기간 대비 ${cm.big}%`:""].filter(Boolean).join(", ")+(cw.unit||cm.unit?".":""),
     ((topQ?`문의유형은 ${topQ[0]} ${num(topQ[1])}건(${pct(topQ[1],R.total)}%)이 가장 많았고,`:"")+(topC?` 채널은 ${topC[0]} ${num(topC[1])}건,`:"")+(topP?` 상품은 ${topP[0]} ${num(topP[1])}건 순입니다.`:"")).trim(),
     R.n?`통화 ${num(R.n)}건·총 ${hms(R.s)}, 건당 평균 ${ms(R.s/(calls||R.n))}.`:""].filter(Boolean).join("\n");
-  pO.innerHTML=`<div class="dp-wrap">${head("CS 운영통계",`${per} · 자료 ${lastDate(O.day).replace(/-/g,".")||"없음"}까지`,picker(P))}
+  paint(pO,`<div class="dp-wrap">${head("CS 운영통계",`${per} · 자료 ${lastDate(O.day).replace(/-/g,".")||"없음"}까지`,picker(P))}
   <section class="dp-strip">
     ${cell("상담",num(R.total),"건",`하루 평균 ${wdN?(Math.round(R.total/wdN*10)/10).toLocaleString():0}건 · 영업일 ${wdN}일`,stack([["콜",calls],["채널",chat],["기타",etc]]))}
-    ${cell("통화 시간",hms(R.s),"",`콜 ${num(calls)}건`)}
+    ${cell("통화 시간",R.n?hms(R.s):"–","",R.n?`콜 ${num(calls)}건`:"통화내역 자료가 없습니다")}
     ${cell("지난주 대비",cw.big,cw.unit,wOk?`${md(ws)}–${md(cb)} ${num(W1)}건 · 지난주 같은 요일까지 ${num(W0)}건`:"이 주는 아직 자료가 없습니다")}
     ${cell("지난달 대비",cm.big,cm.unit,mOk?`${+ms1.slice(5,7)}월 1–${+cb.slice(8)}일 ${num(M1)}건 · 지난달 1–${+pmE.slice(8)}일 ${num(M0)}건`:"이 달은 아직 자료가 없습니다")}
   </section>
@@ -15147,14 +15194,14 @@ function renderOps(){
       <div class="dp-yy">${ys.map(([pv,cv],i,Y)=>`<div class="dp-yc" data-tip="${i+1}월 · ${y-1}년 ${num(pv)}건 · ${y}년 ${num(cv)}건${pv&&cv?` · 전년 대비 ${pctTxt(pct(cv-pv,pv))}`:""}"><div class="dp-wkb"><i class="l" style="height:${pv/yMax*100}%"></i><i class="c${cv>0&&cv===Math.max(...Y.map(x=>x[1]))?" max":""}" style="height:${cv/yMax*100}%"></i></div><em>${i+1}월</em></div>`).join("")}</div></div>
     <div class="dp-tile"><div class="dp-th"><span>상담원별 통화</span><em>통화내역</em></div>${bars(ags.map(([k,v])=>[k,v[0]]),R.n,Math.max(1,...ags.map(x=>x[1][0])))}</div>
     <div class="dp-tile dp-full dp-sum"><div class="dp-th"><span>보고 요약</span><button type="button" class="v-btn" data-dact="copy">복사</button></div><p id="dpSum">${esc(summary)}</p></div>
-  </section></div>`;
+  </section></div>`);
 }
 
 let busy=false;
 async function render(){
   const el=page===1?pS:pO;if(!el)return;
-  if(!(S&&O)){el.innerHTML=`<div class="dp-wrap"><div class="dp-none dp-load">자료를 불러오는 중…</div></div>`;
-    try{await load();}catch(e){console.error(e);el.innerHTML=`<div class="dp-wrap"><div class="dp-none">자료를 불러오지 못했습니다. 연결을 확인한 뒤 다시 열어 주세요.</div></div>`;return;}}
+  if(!(S&&O)){el._h=null;el.innerHTML=`<div class="dp-wrap"><div class="dp-none dp-load">자료를 불러오는 중…</div></div>`;
+    try{await load();}catch(e){console.error(e);el._h=null;el.innerHTML=`<div class="dp-wrap"><div class="dp-none">자료를 불러오지 못했습니다. 연결을 확인한 뒤 다시 열어 주세요.</div></div>`;return;}}
   if(page===1)renderSales();else if(page===2)renderOps();
 }
 root.addEventListener("click",e=>{
@@ -15207,7 +15254,7 @@ function rangeOf(rows){const ds=rows.map(r=>r.d).sort();return ds.length?(ds[0]=
 function showFound(){
   const box=document.querySelector("#dpUp .dp-found");if(!box)return;
   box.innerHTML=found.map(f=>f.bad?`<div class="dp-f bad"><b>${esc(f.name)}</b><span>${esc(f.err||"어떤 자료인지 알아보지 못했습니다. 받은 파일 그대로인지 확인해 주세요.")}</span></div>`
-    :`<div class="dp-f"><b>${esc(f.label)}</b><span>${esc(f.name)} · ${num(f.rows.length)}건 · ${rangeOf(f.rows)}${f.type==="pg"||f.type==="bank"?" · 합계 "+won(f.rows.reduce((a,r)=>a+r.a,0)):""}${f.type==="call"&&f.skip?` · 연결 안 된 통화 ${num(f.skip)}건 제외`:""}${f.type==="bank"&&f.other?` · 전화주문 아닌 ${num(f.other)}건 제외`:""}${f.type==="ship"&&f.other?` · 일반주문 아닌 ${num(f.other)}건 제외`:""}${f.type==="bank"&&f.skip?` · 입금날짜 없는 ${num(f.skip)}건 제외`:""}${f.type==="crm"||f.type==="call"?" · 이 날짜들은 새 자료로 바뀝니다":""}</span></div>`).join("");
+    :`<div class="dp-f"><b>${esc(f.label)}</b><span>${esc(f.name)} · ${num(f.rows.length)}건 · ${rangeOf(f.rows)}${f.type==="pg"||f.type==="bank"?" · 합계 "+won(f.rows.reduce((a,r)=>a+r.a,0)):""}${f.type==="call"&&f.skip?` · 연결 안 된 통화 ${num(f.skip)}건 제외`:""}${f.type==="bank"&&f.other?` · 전화주문 아닌 ${num(f.other)}건 제외`:""}${f.type==="ship"&&f.other?` · 일반주문 아닌 ${num(f.other)}건 제외`:""}${f.type==="bank"&&f.skip?` · 입금날짜 없는 ${num(f.skip)}건 제외`:""}${f.type==="crm"||f.type==="call"?" · 이 날짜들은 새 자료로 바뀝니다":f.type==="bank"?" · 이 날짜들의 입금은 새 자료로 바뀝니다(여기 없는 같은 날 입금은 지워짐)":""}</span></div>`).join("");
   const ok=document.querySelector("#dpUp [data-u=save]");if(ok)ok.disabled=!found.some(f=>!f.bad&&f.rows.length);
 }
 async function save(){
@@ -15233,7 +15280,7 @@ async function save(){
   finally{busy=false;}
 }
 /* 로그아웃하면 불러온 자료를 비운다 */
-new MutationObserver(()=>{if(document.body.classList.contains("auth-locked")){S=O=null;}else if(shown()&&page)render();}).observe(document.body,{attributes:true,attributeFilter:["class"]});
+new MutationObserver(()=>{if(document.body.classList.contains("auth-locked")){S=O=null;if(unMeta)unMeta();}else if(shown()&&page)render();}).observe(document.body,{attributes:true,attributeFilter:["class"]});
 go(page);
 })();
 </script>
@@ -15405,6 +15452,7 @@ document.addEventListener("click",e=>{const f=e.target.closest(".side-fold");if(
 /* 대시보드 막대에 갖다대면 뜨는 숫자 상자(data-tip의 " · "를 줄로 나눠 보여준다) */
 .dp-tip{position:fixed;z-index:60;pointer-events:none;padding:8px 11px;border-radius:12px;background:var(--surface);box-shadow:0 6px 20px rgba(0,0,0,.14),0 0 0 .5px rgba(0,0,0,.08);font-size:13px;line-height:1.55;color:var(--ink-2);white-space:nowrap;font-variant-numeric:tabular-nums;opacity:0;translate:-50% calc(-100% - 8px);transition:opacity .12s ease-out}
 .dp-tip.on{opacity:1}
+.dp-tip.glide{transition:opacity .12s ease-out,left .18s cubic-bezier(.23,1,.32,1),top .18s cubic-bezier(.23,1,.32,1)}
 #homeApp .dp-th .dp-legend{white-space:nowrap;flex:none}
 #homeApp .dp-click{cursor:pointer;transition:box-shadow .16s ease-out}
 #homeApp .dp-click:hover{box-shadow:0 0 0 .5px rgba(0,0,0,.08),0 6px 20px rgba(0,0,0,.08)!important}
@@ -15426,12 +15474,17 @@ document.addEventListener("click",e=>{const f=e.target.closest(".side-fold");if(
 <script id="dpTipScript">
 (function(){
 const tip=document.createElement("div");tip.className="dp-tip";tip.setAttribute("aria-hidden","true");document.body.appendChild(tip);
-let cur=null;
-const hide=()=>{cur=null;tip.classList.remove("on");};
+let cur=null,hideT=0;
+const RMt=matchMedia("(prefers-reduced-motion: reduce)");
+const hide=()=>{clearTimeout(hideT);hideT=0;cur=null;tip.classList.remove("on","glide");};
 document.addEventListener("pointerover",e=>{
   const el=e.target.closest&&e.target.closest("#homeApp [data-tip]");
-  if(!el){if(cur)hide();return;}
-  if(el===cur)return;cur=el;
+  /* 막대 사이 틈을 지날 때 깜빡이지 않게 잠깐 기다렸다 숨긴다 */
+  if(!el){if(cur&&!hideT)hideT=setTimeout(hide,90);return;}
+  clearTimeout(hideT);hideT=0;
+  if(el===cur)return;
+  /* 말풍선이 떠 있을 때 옆 막대로 가면 새로 뜨지 않고 그 자리로 미끄러져 간다 */
+  tip.classList.toggle("glide",!!cur&&tip.classList.contains("on")&&!RMt.matches);cur=el;
   const [head,...rest]=el.dataset.tip.split(" · ");
   tip.innerHTML="<b>"+esc(head)+"</b>"+rest.map(x=>x.startsWith("카드 ")?'<span class="dp-tip-sub">'+esc(x)+"</span>":esc(x)).join("<br>");
   const r=el.getBoundingClientRect(),bars=[...el.querySelectorAll(".dp-wkb i,.dp-mc>i")].map(i=>i.getBoundingClientRect().top);
