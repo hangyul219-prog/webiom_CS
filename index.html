@@ -10416,7 +10416,7 @@ function scheduleImageRerender(){
 </script>
 <script>
 /* 엑셀 읽기·쓰기 도구(SheetJS): 여러 화면이 같이 쓰고, 처음 필요할 때 한 번만 불러온다 */
-window.loadXlsx=(()=>{let p=null;return ()=>window.XLSX?Promise.resolve(window.XLSX):(p=p||new Promise((res,rej)=>{const s=document.createElement("script");s.src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js";s.onload=()=>res(window.XLSX);s.onerror=()=>{p=null;s.remove();rej(new Error("엑셀 기능을 불러오지 못했습니다. 인터넷 연결을 확인해주세요."));};document.head.appendChild(s);}));})();
+window.loadXlsx=(()=>{let p=null;return ()=>window.XLSX?Promise.resolve(window.XLSX):(p=p||new Promise((res,rej)=>{const s=document.createElement("script");s.src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js";s.integrity="sha384-EnyY0/GSHQGSxSgMwaIPzSESbqoOLSexfnSMN2AP+39Ckmn92stwABZynq1JyzdT";s.crossOrigin="anonymous";s.onload=()=>res(window.XLSX);s.onerror=()=>{p=null;s.remove();rej(new Error("엑셀 기능을 불러오지 못했습니다. 인터넷 연결을 확인해주세요."));};document.head.appendChild(s);}));})();
 </script>
 <script id="vocScript">
 /* ===== VOC 관리대장: 데이터는 FIREBASE_ROOT/voc 아래에 저장한다.
@@ -13834,7 +13834,7 @@ const show=(c,v)=>{v=v==null?"":String(v);if(!v)return "";
 const PAGE=300;
 
 /* ---------- 상태 ---------- */
-let root,main,data={},loaded={},unsub=null,err="";
+let root,main,data={},loaded={},unsub=null,err="",fixes={};
 const S={tab:"dep",q:"",limit:PAGE};
 window.payReset=()=>{Object.assign(S,{tab:"dep",q:"",limit:PAGE});const q=document.getElementById("pSearch");if(q)q.value="";};
 const cache={};
@@ -13847,6 +13847,7 @@ function rowsOf(k){
 function start(){
   const F=fb();if(!F||unsub)return;
   const us=TABS.map(t=>F.api.onValue(pref(t.k),s=>{data[t.k]=s.val()||{};loaded[t.k]=true;err="";if(t.k===S.tab||!loaded[S.tab])draw();else drawTabs();if(t.k==="dep")drawOcrPlans();},e=>{console.error("pay",e);err="서버 권한을 확인해주세요. Firebase Realtime Database 규칙에서 webiomCs/v1/pay 경로의 읽기·쓰기를 허용해야 합니다.";loaded[t.k]=true;draw();}));
+  us.push(F.api.onValue(pref("fix"),s=>{fixes=s.val()||{};},e=>console.error("pay fix",e)));
   unsub=()=>us.forEach(u=>u());
   F.unsubs.push(()=>{if(unsub)unsub();unsub=null;data={};loaded={};close();});
 }
@@ -13979,8 +13980,8 @@ function importFile(){
       for(const T of TABS){const nm=wb.SheetNames.find(n=>key(n)===key(T.sheet));if(!nm)continue;
         const rows=rowsFromSheet(T,X.utils.sheet_to_json(wb.Sheets[nm],{header:1,raw:true,defval:""}));if(rows)found.push({T,rows});}
       if(!found.length){toast("이 파일에서 입금확인·계산서발행·특판·사방넷주문번호사용내역 시트를 찾지 못했습니다.");return;}
-      const had=found.filter(x=>rowsOf(x.T.k).length);
-      if(!(await uiConfirm(`엑셀 내용을 불러올까요?\n${found.map(x=>`${x.T.sheet} ${x.rows.length.toLocaleString()}건`).join(" · ")}${had.length?`\n${had.map(x=>x.T.sheet).join("·")} 탭의 지금 내용은 엑셀 내용으로 바뀝니다.`:""}`,{ok:"불러오기"})))return;
+      const had=found.filter(x=>rowsOf(x.T.k).length),mine=found.reduce((n,x)=>n+rowsOf(x.T.k).filter(r=>r.id[0]==="p").length,0);   /* p… = 앱에서 추가한 줄 */
+      if(!(await uiConfirm(`엑셀 내용을 불러올까요?\n${found.map(x=>`${x.T.sheet} ${x.rows.length.toLocaleString()}건`).join(" · ")}${had.length?`\n${had.map(x=>x.T.sheet).join("·")} 탭의 지금 내용은 엑셀 내용으로 바뀝니다.`:""}${mine?`\n앱에서 추가한 ${mine.toLocaleString()}건도 지워집니다. 엑셀에 없으면 되돌릴 수 없습니다.`:""}`,{ok:"불러오기",danger:!!mine})))return;
       const F=fb();if(!F)return;
       for(const {T,rows} of found){const obj={},t=Date.now().toString(36);rows.forEach((v,i)=>{obj["x"+t+"_"+i]={o:i+1,v,by:who()};});await F.api.set(pref(T.k),obj);}
       S.limit=PAGE;toast("엑셀 내용을 불러왔습니다.");
@@ -13993,9 +13994,9 @@ function importFile(){
 const ORT_URL="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.22.0/dist/";
 const REC_URL="ocr/korean_rec.onnx",DICT_URL="ocr/korean_dict.txt";
 let recP=null;
-function loadScript(src){return new Promise((res,rej)=>{const s=document.createElement("script");s.src=src;s.onload=res;s.onerror=()=>rej(new Error("글자 인식 도구를 불러오지 못했습니다. 인터넷 연결을 확인해주세요."));document.head.appendChild(s);});}
+function loadScript(src,sri){return new Promise((res,rej)=>{const s=document.createElement("script");s.src=src;s.integrity=sri;s.crossOrigin="anonymous";s.onload=res;s.onerror=()=>rej(new Error("글자 인식 도구를 불러오지 못했습니다. 인터넷 연결을 확인해주세요."));document.head.appendChild(s);});}
 const recModel=()=>recP=recP||(async()=>{
-  if(!window.ort)await loadScript(ORT_URL+"ort.wasm.min.js");
+  if(!window.ort)await loadScript(ORT_URL+"ort.wasm.min.js","sha384-epp8GDQUoLKx5qHa6SoDHKv7fSHILsEYk4uEsHdPRBztXEIVWCe/lhhrQJUBMZcf");
   ort.env.wasm.wasmPaths=ORT_URL;ort.env.wasm.numThreads=1;
   const [buf,txt]=await Promise.all([fetch(REC_URL).then(r=>{if(!r.ok)throw new Error("글자 인식 모델을 불러오지 못했습니다.");return r.arrayBuffer();}),fetch(DICT_URL).then(r=>r.text())]);
   /* 출력 칸: 0 = 빈칸(CTC blank), 1..n = 사전 글자, 마지막 = 띄어쓰기 */
@@ -14035,10 +14036,15 @@ function bandsOf(cv){
 const MONEY=/^\d{1,3}(?:[,.]\d{3})+$|^\d+$/,DATE=/^\d{2,4}[.\-/]\d{1,2}|^\d{1,2}:\d{2}/;
 const H_AMT=/입금|맡기신|받으신/,H_OUT=/출금|찾으신|지급/,H_BAL=/잔액|잔고/,H_MEMO=/적요|내용|보낸|입금자|받는분|메모/;
 /* 글자 줄 → 덩어리(띄어쓰기로 나눔, "1,739, 847"처럼 쉼표 뒤 띄어쓰기는 붙임). 칸 사이 띄어쓰기를 못 읽어
-   "79,000김해옥"·"김해옥79,000"처럼 붙으면 쉼표 있는 금액과 글자로 나눈다. 덩어리마다 글자·왼쪽·오른쪽 x·종류 */
+   "79,000김해옥"·"김해옥79,000"처럼 붙으면 쉼표 있는 금액과 글자로 나눈다. 쉼표를 띄어쓰기로 읽은 "266 400"은
+   간격이 좁으면(글자 높이의 1.6배 안) 한 숫자로 붙인다. 덩어리마다 글자·왼쪽·오른쪽 x·종류 */
 const SPLIT=/^(\d{1,3}(?:[,.]\d{3})+)(?=[^\d,.])|(?<=[^\d,.])(\d{1,3}(?:[,.]\d{3})+)$/;
-function chunksOf(chars){
-  const cs=chars.filter((q,i)=>!(q.c===" "&&/[,.]/.test(chars[i-1]?.c||"")&&/\d/.test(chars[i+1]?.c||""))),parts=[];let cur=null;
+function chunksOf(chars,h){
+  h=h||12;
+  const run=i=>{let n=0;while(/\d/.test(chars[i-1-n]?.c||""))n++;return n;},next3=i=>/^\d{3}(?!\d)/.test(chars.slice(i+1,i+5).map(q=>q.c).join("")+" ");
+  const glued=(q,i)=>q.c===" "&&(/[,.]/.test(chars[i-1]?.c||"")&&/\d/.test(chars[i+1]?.c||"")
+    ||run(i)>=1&&run(i)<=3&&chars[i-run(i)].c!=="0"&&next3(i)&&chars[i+1].x-chars[i-1].x<h*1.6);
+  const cs=chars.filter((q,i)=>!glued(q,i)),parts=[];let cur=null;
   for(const q of cs){if(q.c===" "||/[|¦]/.test(q.c)){cur=null;continue;}if(!cur)parts.push(cur=[]);cur.push(q);}
   const out=[];
   for(let p of parts){const t=p.map(q=>q.c).join(""),m=t.match(SPLIT);
@@ -14074,14 +14080,19 @@ function tableOf(R,h){
       else{const a=H.find(c=>H_AMT.test(c.t));if(a){const cx=(a.x0+a.x1)/2;ai=num.reduce((b,q,j)=>Math.abs((q.x0+q.x)/2-cx)<Math.abs((num[b].x0+num[b].x)/2-cx)?j:b,0);if(ai===bi)bi=-1;}}}
     if(ai<0&&cand.length===1&&!(med(cand[0])>0))ai=-1;
   }
-  return {head:head>=0,rows:rows.map(r=>{const am=ai>=0?r.vals[ai]:[],a=vote(am);
-    return {memo:vote(r.memos).v||"",memos:r.memos,amt:a.v||0,amts:new Set(am),sure:a.n===am.length,bal:bi>=0&&bi!==ai?vote(r.vals[bi]).v||0:0};})};
+  /* 한 번 읽기가 숫자를 놓치면 0이 들어온다: 0이 아닌 값이 있으면 그것끼리 다수결(이때 '확인 필요') */
+  const pick=a=>{const nz=a.filter(x=>x>0);return vote(nz.length?nz:a);};
+  return {head:head>=0,rows:rows.map(r=>{const am=ai>=0?r.vals[ai]:[],a=pick(am);
+    return {memo:vote(r.memos).v||"",memos:r.memos,amt:a.v||0,amts:new Set(am),sure:a.n===am.length,bal:bi>=0&&bi!==ai?pick(r.vals[bi]).v||0:0};})};
 }
 const tidy=s=>s.replace(/[|¦_~`'"“”‘’]/g," ").replace(/(?<=[가-힣])\s+(?=[가-힣])/g,"").replace(/\s+/g," ").trim();
 const vote=a=>{const m=new Map();for(const x of a)m.set(x,(m.get(x)||0)+1);let b=null,n=0;for(const [k,c] of m)if(c>n){b=k;n=c;}return {v:b,n};};
 console.assert((()=>{/* 칸 너비 100, 숫자는 오른쪽 정렬·글자는 왼쪽 정렬(은행 화면처럼) */
   const L=(...cs)=>[cs.flatMap((t,j)=>{const n=/^[\d, ]+$/.test(t),x0=j*100+(n?96-t.length*6:4);return [...[...t].map((c,i)=>({c,x:x0+i*6})),{c:" ",x:j*100+99}];})];
   const ch=r=>[chunksOf(r[0])];
+  /* 쉼표를 띄어 읽은 "266 400"(좁은 간격)은 한 숫자, 칸 사이가 넓은 "0  400"·"266  400"은 따로 */
+  const g=(t,gap)=>chunksOf([...t].map((c,i)=>({c,x:i*7+(i>3?gap:0)})),12).map(c=>c.t).join("|");
+  if(g("266 400",0)!=="266400"||g("266 400",30)!=="266|400"||g("0 400",0)!=="0|400")return false;
   /* 열 순서가 바뀐 표(적요 | 잔액 | 입금액), 제목 있음 */
   const a=tableOf([ch(L("적요","잔액","입금액")),ch(L("홍길동","1,250,000","50,000")),ch(L("관리비","1,200,000","0")),ch(L("김철수","1,239,000","39,000"))],12);
   /* 제목 없음: 입금 | 출금 | 잔액 | 적요, 쉼표 뒤에 띄어 읽은 숫자 */
@@ -14090,7 +14101,8 @@ console.assert((()=>{/* 칸 너비 100, 숫자는 오른쪽 정렬·글자는 �
   const c=tableOf([ch(L("입금액","적요")),ch(L("1,181,984","Npay정산")),ch(L("70,050","(주)카카오(c)")),[[...[..."79,000김해옥"].map((c,i)=>({c,x:54+i*6})),{c:" ",x:199}]].map(chunksOf)],12);
   return a.head&&a.rows[0].memo==="홍길동"&&a.rows[0].amt===50000&&a.rows[2].amt===39000&&a.rows[2].bal===1239000
     &&!b.head&&b.rows[1].amt===327103&&b.rows[1].memo==="Toss정산1215"&&b.rows[2].amt===0&&b.rows[3].amt===55552
-    &&c.head&&c.rows[0].amt===1181984&&c.rows[1].memo==="(주)카카오(c)"&&c.rows[2].amt===79000&&c.rows[2].memo==="김해옥";})(),"OCR 표 칸 고르기 자가 점검 실패");
+    &&c.head&&c.rows[0].amt===1181984&&c.rows[1].memo==="(주)카카오(c)"&&c.rows[2].amt===79000&&c.rows[2].memo==="김해옥"
+    &&tableOf([[...ch(L("입금액","적요")),...ch(L("입금액","적요"))],[[],...ch(L("16,050","퀸잇"))],[...ch(L("189,000","황연희")),...ch(L("189,000","황연희"))]],12).rows[0].amt===16050;})(),"OCR 표 칸 고르기 자가 점검 실패");
 /* 잔액 검산: 위→아래가 시간 순이면 이번 잔액 - 앞 잔액 = 입금액, 최신이 위면 반대. 맞는 방향을 골라,
    검산 금액이 이 줄을 읽은 후보 중에 있을 때만 그 금액으로 정하고 '검산됨' 표시(잔액을 잘못 읽어 맞는 금액을 바꾸지 않게). */
 function checkBalance(rows){
@@ -14109,7 +14121,7 @@ console.assert((()=>{const R=(amt,bal,a2)=>({memo:"",amt,amts:new Set([amt,a2||a
 async function readCapture(cv,onPct){
   const M=await recModel(),B=bandsOf(cv),V=[{fill:.8},{fill:.6}],R=[];
   const hs=B.map(b=>b.h).sort((a,b)=>a-b),h=hs[hs.length>>1]||12;
-  for(const b of B){const runs=[];for(const v of V)runs.push(chunksOf(await recLine(M,cv,b,v)));R.push(runs);if(onPct)onPct(R.length/B.length);}
+  for(const b of B){const runs=[];for(const v of V)runs.push(chunksOf(await recLine(M,cv,b,v),b.h));R.push(runs);if(onPct)onPct(R.length/B.length);}
   const t=tableOf(R,h);return {head:t.head,rows:checkBalance(t.rows)};
 }
 /* 이름 맞추기: 읽은 후보 중 시트(입금자명·사방넷 주문자명)에 있는 이름이 있으면 그것을, 없으면 한 글자만 다른 시트 이름이 하나뿐일 때 그 이름으로. */
@@ -14189,7 +14201,8 @@ async function ocrImage(file){
     const img=await new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=()=>rej(new Error("이미지를 열지 못했습니다."));i.src=url;});
     const cv=document.createElement("canvas");cv.width=img.naturalWidth;cv.height=img.naturalHeight;cv.getContext("2d").drawImage(img,0,0);
     const r=await readCapture(cv,p=>{if(O&&stat)stat.textContent=`글자 읽는 중… ${Math.round(p*100)}%`;});if(!O)return;
-    const add=r.rows.filter(x=>x.amt>0).map(x=>({id:uid(),memo:snapName(x.memo,x.memos,x.amt),amt:String(x.amt),warn:!x.sure,on:true}));
+    /* 전에 사람이 고친 적요(예: 권잇 → 퀸잇)는 그대로 바꾼다. 모델이 늘 같은 글자를 잘못 읽는 글씨체가 있다. */
+    const add=r.rows.filter(x=>x.amt>0).map(x=>{const read=x.memo,fx=fixes[nameKey(read)];return {id:uid(),read,memo:typeof fx==="string"?fx:snapName(read,x.memos,x.amt),amt:String(x.amt),warn:!x.sure,on:true};});
     O.lines.push(...add);drawLines();
     O.lines.forEach(l=>{if(add.includes(l)&&l.plan&&l.plan.k==="dup")l.on=false;});drawLines();
     stat.textContent=add.length?`${add.length}줄을 읽었습니다.${add.some(l=>l.warn)?" 빨간 금액은 두 번 읽은 값이 달랐거나 잔액으로 검산하지 못한 것이니 캡쳐와 맞는지 봐주세요.":""}`:"적요·입금액을 찾지 못했습니다. '줄 추가'로 직접 입력할 수 있습니다.";
@@ -14201,6 +14214,7 @@ async function fillOcr(){
   const pick=O.lines.filter(l=>l.on&&l.plan&&(l.plan.k==="match"||l.plan.k==="new"));if(!pick.length)return;
   const ups={},by=who(),at=F.api.serverTimestamp(),nNew=pick.filter(l=>l.plan.k==="new").length;let no=0,o=nextO("dep"),m=0,n=0;
   for(const l of pick){const amt=String(moneyOf(l.amt));
+    const rk=nameKey(l.read);if(rk&&nameKey(l.memo)&&l.memo.trim()!==l.read&&fixes[rk]!==l.memo.trim())ups[`fix/${rk}`]=l.memo.trim();   /* 다음 캡쳐부터 자동으로 */
     if(l.plan.k==="match"){const id=l.plan.r.id;ups[`dep/${id}/v/${DI.pd}`]=O.date;ups[`dep/${id}/v/${DI.ok}`]="O";ups[`dep/${id}/at`]=at;ups[`dep/${id}/by`]=by;m++;}
     else{const v={[DI.no]:"",[DI.date]:O.date,[DI.name]:l.memo.trim(),[DI.amt]:amt,[DI.pd]:O.date,[DI.ok]:"O"};ups[`dep/p${uid()}`]={o:o++,v,at,by};n++;}}
   try{if(nNew){no=await takeNos("dep",nNew);for(const key in ups)if(ups[key].v)ups[key].v[DI.no]=String(no++);}
