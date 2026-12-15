@@ -2605,6 +2605,7 @@ textarea.v-in{display:block;resize:none;overflow:hidden;min-height:82px;backgrou
 .ui-dlg-d{margin:6px 0 0;font-size:13px;line-height:1.6;color:var(--ink-2);word-break:keep-all}
 .ui-dlg-in{display:block;width:100%;height:var(--ui-h-lg);margin-top:14px;padding:0 12px;border:1px solid var(--line-hover);border-radius:var(--ui-r);background:var(--surface);color:var(--ink);font:inherit;font-size:14px;outline:0}
 .ui-dlg-in:focus{border-color:var(--brand);box-shadow:var(--ring)}
+.ui-dlg-ta{height:auto;min-height:132px;padding:10px 12px;line-height:1.55;resize:vertical}
 .ui-dlg-b{display:flex;justify-content:flex-end;gap:8px;margin-top:18px}
 .ui-dlg-b button{height:var(--ui-h);padding:0 14px;border-radius:var(--ui-r);border:1px solid var(--line);background:var(--surface);color:var(--ink-2);font:inherit;font-size:14px;font-weight:500;cursor:pointer}
 .ui-dlg-b button:hover{background:var(--line-2);color:var(--ink)}
@@ -4751,7 +4752,7 @@ function uiDialog(msg, opt){
     const lines = String(msg).split("\n");
     wrap.innerHTML = `<div class="ui-dlg" role="${opt.input ? "dialog" : "alertdialog"}" aria-modal="true" aria-labelledby="uiDlgT">
       <p class="ui-dlg-t" id="uiDlgT">${esc(lines[0])}</p>${lines.length > 1 ? `<p class="ui-dlg-d">${lines.slice(1).filter(Boolean).map(esc).join("<br>")}</p>` : ""}
-      ${opt.input ? `<input class="ui-dlg-in" type="text" maxlength="${opt.max || 200}" placeholder="${esc(opt.placeholder || "")}" value="${esc(opt.value || "")}">` : ""}
+      ${opt.input ? (opt.multi ? `<textarea class="ui-dlg-in ui-dlg-ta" maxlength="${opt.max || 200}" placeholder="${esc(opt.placeholder || "")}">${esc(opt.value || "")}</textarea>` : `<input class="ui-dlg-in" type="text" maxlength="${opt.max || 200}" placeholder="${esc(opt.placeholder || "")}" value="${esc(opt.value || "")}">`) : ""}
       <div class="ui-dlg-b"><button type="button" class="ui-dlg-no">${esc(opt.cancel || "취소")}</button><button type="button" class="ui-dlg-ok${opt.danger ? " danger" : ""}">${esc(opt.ok || "확인")}</button></div></div>`;
     document.body.appendChild(wrap);
     const input = wrap.querySelector(".ui-dlg-in"), okBtn = wrap.querySelector(".ui-dlg-ok"), noBtn = wrap.querySelector(".ui-dlg-no");
@@ -4760,7 +4761,7 @@ function uiDialog(msg, opt){
     /* 다른 창의 Esc·Enter 처리보다 먼저 받아, 뒤에 열린 창이 같이 닫히지 않게 한다. */
     const onKey = e => {
       if(e.key === "Escape"){ e.preventDefault(); e.stopImmediatePropagation(); no(); }
-      else if(e.key === "Enter" && !e.isComposing && (e.target === input || e.target === okBtn || !wrap.contains(e.target))){ e.preventDefault(); e.stopImmediatePropagation(); ok(); }
+      else if(e.key === "Enter" && !e.isComposing && !(opt.multi && e.target === input && !e.ctrlKey && !e.metaKey) && (e.target === input || e.target === okBtn || !wrap.contains(e.target))){ e.preventDefault(); e.stopImmediatePropagation(); ok(); }
       else if(e.key === "Tab"){ const f = [input, noBtn, okBtn].filter(Boolean), i = f.indexOf(document.activeElement); e.preventDefault(); e.stopImmediatePropagation(); f[(i + (e.shiftKey ? f.length - 1 : 1)) % f.length].focus(); }
       else if(!wrap.contains(e.target)) e.stopImmediatePropagation();
     };
@@ -5508,7 +5509,8 @@ function recoverPendingJournal(){
       for(const [id,rec] of Object.entries(recs)){
         const currentBase=cloudBase[kind].has(id)?cloudBase[kind].get(id):null;
         /* 서버가 그 사이 바뀌었다면 로컬 비상본으로 덮지 않는다. */
-        if(currentBase!==(rec.baseSig??null)){conflicts++;continue;}
+        /* 순서만 바뀐 것(다른 사람이 앞 항목을 지움)은 겹친 것으로 보지 않는다 */
+        if(sigData(currentBase)!==sigData(rec.baseSig??null)){conflicts++;continue;}
         const idx=arr.findIndex((x,i)=>kindId(kind,x,i)===id);
         if(rec.data===null){ if(idx>-1) arr.splice(idx,1); }
         else{
@@ -6062,7 +6064,7 @@ function renderMedia(){
 }
 function renderMediaEditGrid(v){
   meGrid.innerHTML = (v.images||[]).map((im,i) => `<div class="me-tile" data-i="${i}">
-    <img src="${imgSrc(im.id)}" alt="">
+    <img src="${esc(imgSrc(im.id))}" alt="">
     <input type="text" value="${esc(im.cap)}" data-cap="${i}" placeholder="이미지 설명">
     <div class="me-tile-btns">
       <button type="button" data-up="${i}" ${i===0?"disabled":""}>↑</button>
@@ -6831,6 +6833,7 @@ const FIREBASE_SDK_VERSION = "11.0.2";
 const CLOUD_PATH = {faq:"faq", product:"products", phone:"phone"};
 const authGate = document.getElementById("authGate");
 const authForm = document.getElementById("authForm");
+authForm.addEventListener("submit",e=>e.preventDefault());   /* 로그인 기능이 늦게 와도 폼이 주소(GET)로 아이디·비밀번호를 보내지 않게 */
 const authIdInput = document.getElementById("authId");
 const authPwInput = document.getElementById("authPw");
 const authLoginBtn = document.getElementById("authLoginBtn");
@@ -6932,7 +6935,7 @@ let knownCloudImages=readKnownCloudImages();
 function queueUserImageUpload(id,durl){
   if(!id||!String(id).startsWith("u")||!durl)return;
   pendingImageDeletes.delete(id); imageFetchCooldown.delete(id);
-  if(!knownCloudImages.has(id))pendingImageUploads.set(id,durl);
+  pendingImageUploads.set(id,durl);   /* 같은 그림을 다른 사람이 지웠다가 내가 다시 넣을 수 있으므로 늘 올린다 */
   saveLocalImages();
   if(FBX.ready&&FBX.user&&FBX.connected) scheduleCloudSync(true);
 }
@@ -6995,7 +6998,7 @@ async function ensureUserImageAvailable(id){
 }
 function isRemoteEditing(kind,id){const m=remoteEditors[kind]&&remoteEditors[kind].get(id);if(!m)return false;const now=serverNow();return [...m.values()].some(x=>x.client!==FBX.clientId&&now-(Number(x.at)||0)<90000);}
 function refreshPresenceUI(){
-  if(poModal.classList.contains("on"))renderPoList();
+  if(poModal.classList.contains("on")&&!poState.editing)renderPoList();   /* 수정 중인 칸을 다시 그리면 입력(한글 조합)이 끊긴다 */
   if(pm.classList.contains("on")&&pmState.p){
     const busy=isRemoteEditing("product",pmState.p.id)&&!pmEditing;
     pmEditBtn.disabled=busy; pmEditBtn.classList.toggle("pm-edit-presence",busy);
@@ -7102,6 +7105,7 @@ function kindArray(kind){ if(kind==="faq")return FAQ_DATA; if(kind==="product"){
 function kindId(kind,item,index){ return kind==="faq" ? (item._id || (item._id="fq_"+stableHash([item.category,item.question,index].join("|")))) : (item.id || ((item.id=(kind==="product"?"pd_":"ph_")+stableHash([item.cat,item.name,index].join("|"))))); }
 function cloneCloudData(v){ return JSON.parse(JSON.stringify(v)); }
 function itemSig(data,order){ return JSON.stringify([order,data]); }
+function sigData(s){ return s==null ? null : JSON.stringify(JSON.parse(s)[1]); }   /* 순서를 뺀 내용만 */
 function itemHash(data,order){ return stableHash(itemSig(data,order)); }
 function buildManifestObject(){
   const out={faq:{},product:{},phone:{}};
@@ -7195,7 +7199,7 @@ function renderRemoteChanges(){
   cloudRenderTimer=setTimeout(()=>{
     renderCats(); render(); renderHits(); renderKeys();
     if(catModal.classList.contains("on")) renderCatList();
-    if(poModal.classList.contains("on")) renderPoList();
+    if(poModal.classList.contains("on")&&!poState.editing) renderPoList();
     if(pm.classList.contains("on") && pmState.p && !pmEditing){
       const updated=PROD.find(x=>x.id===pmState.p.id);
       if(updated){ const vi=Math.min(pmState.v,Math.max(0,updated.versions.length-1)); pmState.p=updated; pmCat.textContent=updated.cat; pmTitle.textContent=updated.name; pmTags.innerHTML=pmTagsHtml(updated); setVersion(vi); }
@@ -7215,7 +7219,8 @@ function applyRemoteChild(kind,id,raw,removed,force){
   if(cloudApplying && !force) return;
   const arr=kindArray(kind);
   const idx=arr.findIndex((x,i)=>kindId(kind,x,i)===id);
-  const pendingAt=localDirty[kind].get(id)||0;
+  /* 아직 훑지 않은(0.9초 안의) 입력도 보낼 것으로 친다: 서버 기준값과 내용이 다르면 수정 중이다 */
+  const pendingAt=localDirty[kind].get(id)||(idx>-1&&cloudBase[kind].has(id)&&itemSig(arr[idx],cloudOrder[kind].get(id))!==cloudBase[kind].get(id)?serverNow():0);
 
   if(removed){
     /* 로컬에서 아직 전송하지 않은 같은 항목 수정이 있으면 원격 삭제로 입력 중 내용을 날리지 않는다. */
@@ -7235,12 +7240,14 @@ function applyRemoteChild(kind,id,raw,removed,force){
 
     if(pendingAt && localSig!==sig){
       const remoteAt=Number(w.updatedAt)||0;
+      /* 다른 사람이 앞 항목을 지우거나 되살려 순서만 바뀐 것은 내용 충돌이 아니다: 내 입력을 지키고 알림도 띄우지 않는다 */
+      const onlyOrder=cloudBase[kind].has(id)&&itemSig(w.data,cloudOrder[kind].get(id))===cloudBase[kind].get(id);
       /* 서버에 더 최근 변경이 확실히 있으면 서버값을 적용. 그 외에는 현재 입력을 유지하고 다시 전송한다. */
-      if(remoteAt && remoteAt>=pendingAt){
+      if(remoteAt && remoteAt>=pendingAt && !onlyOrder){
         localDirty[kind].delete(id);
       }else{
         cloudBase[kind].set(id,sig); cloudOrder[kind].set(id,order);
-        noteConflict(); scheduleCloudSync(true); return;
+        if(!onlyOrder) noteConflict(); scheduleCloudSync(true); return;
       }
     }
 
@@ -8052,6 +8059,8 @@ function xtRuleHolidays(y){
   });
   return XT_RULE_HOL_CACHE[y] = out;
 }
+/* 자체 점검: 2027년 표의 날짜를 규정 계산도 모두 낸다(브라우저에 한국 음력 달력이 없으면 2028년부터 설·추석이 틀어진다) */
+console.assert(Object.keys(XT_HOLIDAYS).filter(d => d.startsWith("2027")).every(d => xtRuleHolidays(2027)[d]), "부가기능: 공휴일 규정 계산이 2027년 표와 다름");
 
 const XT_IC = {
   apps:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.6"/><path d="M16.75 13.5v6.5M13.5 16.75H20"/></svg>',
@@ -8417,7 +8426,7 @@ function xtBuild(){
     ["00","","00"],["0","","0"],[".","","."],["=","eq","=","계산하기"]
   ].map(([label, cls, k, aria]) => `<button type="button" class="xt-key ${cls}" data-k="${xtEsc(k)}"${aria ? ` aria-label="${aria}"` : ""}>${label === "bksp" ? XT_IC.bksp : xtEsc(label)}</button>`).join("");
   const tabs = XT_TABS.map(id => `<button type="button" class="xt-tab" role="tab" id="xtTab-${id}" data-xt-tab="${id}" aria-controls="xtPane-${id}" aria-selected="false" tabindex="-1" title="${XT_TAB_LABEL[id]}">${XT_IC[id]}<span>${XT_TAB_LABEL[id]}</span></button>`).join("");
-  const today = xtDateStr(new Date());
+  const today = XT.day = xtDateStr(new Date());
   const unitField = (k, label, unit, ph) => `<label class="xt-field">${label}<span class="xt-unit"><input class="xt-input" data-rate="${k}" inputmode="decimal" autocomplete="off" placeholder="${ph || "0"}"><em>${unit}</em></span></label>`;
   const el = document.createElement("section");
   el.className = "xt"; el.id = "xtPanel"; el.hidden = true;
@@ -8672,6 +8681,9 @@ function xtIsOpen(){ return !!(XT.panel && !XT.panel.hidden); }
 function xtOpen(){
   if(!XT.panel) xtBuild();
   const p = XT.panel;
+  /* 밤새 열어 둔 창: 만든 날 날짜가 그대로인 칸은 오늘로 바꿔 경과일·영업일을 다시 계산한다 */
+  const td = xtDateStr(new Date());
+  if(XT.day && XT.day !== td){ p.querySelectorAll('input[type="date"]').forEach(i => { if(i.value === XT.day) i.value = td; }); XT.day = td; xtDateUpdate(); }
   p.hidden = false;
   p.classList.remove("on"); void p.offsetWidth; p.classList.add("on");
   const trig = xtEl("extraToolsBtn");
@@ -10712,7 +10724,7 @@ async function openLight(pid){
 async function deletePhoto(id,pid){
   const it=getOpen(),p=it&&it.photos&&it.photos[pid];if(!p)return;
   try{
-    await FBX.api.update(vref(),{["items/"+id+"/photos/"+pid]:null,["items/"+id+"/trashedPhotos/"+pid]:{...p,deletedAt:Date.now(),deletedBy:who()},...noteHistory(id,`사진 삭제: ${p.name}`)});
+    await FBX.api.update(vref(),{["items/"+id+"/photos/"+pid]:null,["items/"+id+"/trashedPhotos/"+pid]:{...p,deletedAt:srvNow(),deletedBy:who()},...noteHistory(id,`사진 삭제: ${p.name}`)});
     toast(`사진을 지웠습니다. ${KEEP_DAYS}일 안에 아래에서 복구할 수 있습니다.`);
   }catch(e){toast(failMsg("삭제하지 못했습니다.",e));}
 }
@@ -10750,7 +10762,7 @@ async function purgeItem(id){
 function purgeExpired(){
   if(S.purged||!S.loaded||!S.trashLoaded||!fb())return;
   S.purged=true;
-  const cut=Date.now()-KEEP_DAYS*DAY,up={};
+  const cut=srvNow()-KEEP_DAYS*DAY,up={};
   for(const[id,t]of Object.entries(trash))if((t.deletedAt||0)<cut)Object.assign(up,purgePatch(id,t.item||{}));
   items.forEach((it,id)=>{for(const[pid,p]of Object.entries(it.trashedPhotos||{}))if((p.deletedAt||0)<cut){up["images/"+pid]=null;up["thumbs/"+pid]=null;up["items/"+id+"/trashedPhotos/"+pid]=null;}});
   if(Object.keys(up).length)FBX.api.update(vref(),up).catch(e=>console.error(e));
@@ -10762,14 +10774,15 @@ async function deleteItem(id){
   if(!(await uiConfirm(`${it.code}을(를) 휴지통으로 옮길까요?\n${KEEP_DAYS}일 안에 복구할 수 있습니다.`,{ok:"휴지통으로",danger:true})))return;
   it=items.get(id);if(!it)return;
   const row={};for(const[k,v]of Object.entries(it))if(k[0]!=="_"&&k!=="id"){const c=clean(v);if(c!==null)row[k]=c;}
-  const up={["items/"+id]:null,["trash/"+id]:{item:row,deletedAt:Date.now(),deletedBy:who()},...noteHistory(id,"휴지통으로 이동")};
+  const up={["items/"+id]:null,["trash/"+id]:{item:row,deletedAt:srvNow(),deletedBy:who()},...noteHistory(id,"휴지통으로 이동")};
   clearTimeout(timers[id]);delete pending[id];delete conflicts[id];delete base[id];
   try{await FBX.api.update(vref(),up);toast(`${it.code}을(를) 휴지통으로 옮겼습니다.`);go(backView());}catch(e){toast(failMsg("삭제하지 못했습니다.",e));}
 }
 
 /* ---------- 공통 ---------- */
 function catTone(name){const i=options.cats.findIndex(c=>c.name===name);return TONES[i<0?6:i%TONES.length];}
-const UNCAT="미분류";
+const UNCAT="미분류",NOPROD="상품 미입력";
+const srvNow=()=>typeof serverNow==="function"?serverNow():Date.now();   /* 휴지통 보관일은 컴퓨터 시계가 아니라 서버 시각으로 */
 function catNames(){const s=options.cats.map(c=>c.name),seen=new Set(s);items.forEach(i=>{if(i.catL&&!seen.has(i.catL)){seen.add(i.catL);s.push(i.catL);}});return s;}
 const catPill=n=>n?`<span class="v-pill v-cat t-${catTone(n)}">${esc(n)}</span>`:"";
 const pill=n=>n?`<span class="v-pill">${esc(n)}</span>`:"";
@@ -10812,7 +10825,7 @@ function filtered(ignoreCat){
   const arr=[...items.values()].filter(it=>{
     if(!ignoreCat&&f.cat&&(f.cat===UNCAT?!!it.catL:it.catL!==f.cat))return false;
     if(f.channel&&it.channel!==f.channel)return false;
-    if(f.product&&!it.products.includes(f.product))return false;
+    if(f.product&&(f.product===NOPROD?it.products.length>0:!it.products.includes(f.product)))return false;
     if(f.fault&&it.fault!==f.fault)return false;
     if(f.resolution&&it.resolution!==f.resolution)return false;
     /* 처리 상태는 쓰지 않는다(처리완료 건만 등록). 예전에 저장한 보기에 상태·장기 미처리 조건이 남아 있어도 무시한다. */
@@ -10933,7 +10946,7 @@ async function bulkPatch(ids,makeFields,label){
   const SIZE=150;let n=0;
   try{
     for(let i=0;i<ids.length;i+=SIZE){
-      const up={};
+      const up={};let k=0;
       for(const id of ids.slice(i,i+SIZE)){
         const it=items.get(id);if(!it)continue;
         const fields=makeFields(it),changes={};
@@ -10943,30 +10956,30 @@ async function bulkPatch(ids,makeFields,label){
         }
         up["items/"+id+"/updatedAt"]=FBX.api.serverTimestamp();up["items/"+id+"/updatedBy"]=who();
         if(Object.keys(changes).length)up["history/"+id+"/h"+uid()]={at:FBX.api.serverTimestamp(),by:who(),changes};
-        n++;
+        k++;
       }
-      await FBX.api.update(vref(),up);
+      await FBX.api.update(vref(),up);n+=k;
     }
-    toast(`${n.toLocaleString()}건을 ${label}.`);
+    toast(`${n.toLocaleString()}건을 ${label}.`);S.sel.clear();
   }catch(e){console.error(e);toast(`${n.toLocaleString()}건까지 처리하고 멈췄습니다. 연결을 확인해주세요.`);}
-  S.sel.clear();listBody();
+  listBody();
 }
 async function bulkTrash(ids){
   if(!(await uiConfirm(`${ids.length.toLocaleString()}건을 휴지통으로 옮길까요?\n${KEEP_DAYS}일 안에 복구할 수 있습니다.`,{ok:"휴지통으로",danger:true})))return;
   const SIZE=150;let n=0;
   try{
     for(let i=0;i<ids.length;i+=SIZE){
-      const up={};
+      const up={};let k=0;
       for(const id of ids.slice(i,i+SIZE)){
         const it=items.get(id);if(!it)continue;
         const row={};for(const[k,v]of Object.entries(it))if(k[0]!=="_"&&k!=="id"){const c=clean(v);if(c!==null)row[k]=c;}
-        up["items/"+id]=null;up["trash/"+id]={item:row,deletedAt:Date.now(),deletedBy:who()};up["history/"+id+"/h"+uid()]={at:FBX.api.serverTimestamp(),by:who(),note:"휴지통으로 이동"};n++;
+        up["items/"+id]=null;up["trash/"+id]={item:row,deletedAt:srvNow(),deletedBy:who()};up["history/"+id+"/h"+uid()]={at:FBX.api.serverTimestamp(),by:who(),note:"휴지통으로 이동"};k++;
       }
-      await FBX.api.update(vref(),up);
+      await FBX.api.update(vref(),up);n+=k;
     }
-    toast(`${n.toLocaleString()}건을 휴지통으로 옮겼습니다.`);
+    toast(`${n.toLocaleString()}건을 휴지통으로 옮겼습니다.`);S.sel.clear();
   }catch(e){console.error(e);toast(`${n.toLocaleString()}건까지 옮기고 멈췄습니다.`);}
-  S.sel.clear();listBody();
+  listBody();
 }
 /* 저장 보기 */
 function allViews(){
@@ -11396,7 +11409,7 @@ function dashBody(){
     const tot=[0,0];list.forEach(i=>{const c=Number(i.cost)||0;if(c>0)tot[i.fault==="당사"?0:1]+=c;});
     const all=tot[0]+tot[1]||1;
     const legend=`<div class="v-cost-lg">${COST_GROUPS.map(([,cls,lab],g)=>`<span><i class="${cls}"></i>${lab} <b>${won(tot[g])}</b> <small>${Math.round(tot[g]/all*100)}%</small></span>`).join("")}</div>`;
-    return legend+`<div class="v-bars v-cost">${rows.map(([k,r])=>`<button class="v-bar" data-act="dash-filter" data-k="product" data-v="${esc(k==="상품 미입력"?"":k)}" data-tip="${esc(k)} · 처리비용 ${won(r.cost)} · 수량 ${Math.round(r.qty).toLocaleString()}개"><span>${esc(k)}</span><div class="v-seg-bar">${r.seg.map((s,g)=>{if(!s.cost)return "";const pct=s.cost/max*100;
+    return legend+`<div class="v-bars v-cost">${rows.map(([k,r])=>`<button class="v-bar" data-act="dash-filter" data-k="product" data-v="${esc(k)}" data-tip="${esc(k)} · 처리비용 ${won(r.cost)} · 수량 ${Math.round(r.qty).toLocaleString()}개"><span>${esc(k)}</span><div class="v-seg-bar">${r.seg.map((s,g)=>{if(!s.cost)return "";const pct=s.cost/max*100;
         /* 구간이 좁으면 글자를 줄인다: 금액·건수 → 금액 → 건수 */
         const txt=pct>=34?`${won(s.cost)} · ${s.n}건`:pct>=18?won(s.cost):pct>=6?`${s.n}건`:"";
         return `<i class="${COST_GROUPS[g][1]}" style="width:${pct}%" title="${COST_GROUPS[g][2]} ${won(s.cost)} · ${s.n}건">${txt?`<b>${txt}</b>`:""}</i>`;}).join("")}</div><em>${won(r.cost)} <small>당사 <b class="v-ours-amt">${won(r.seg[0].cost)}</b> ·${Math.round(r.qty).toLocaleString()}개</small></em></button>`).join("")}</div>`;
@@ -11423,7 +11436,7 @@ function dashBody(){
     const max=rows[0][1],groups=new Map();
     rows.forEach(([k,n])=>{const [p,e]=k.split("\u0001");if(!groups.has(p))groups.set(p,{n:0,rows:[]});const g=groups.get(p);g.n+=n;g.rows.push([e,n]);});
     const gs=[...groups.entries()].sort((a,b)=>b[1].n-a[1].n);
-    return `<div class="v-exp v-min5">${gs.map(([p,g],gi)=>`<div class="v-eg" style="--pc:${PROD_COLS[gi]||"var(--v-mut)"}"><div class="v-eg-name" title="${esc(p)}"><b>${esc(p)}</b><small>합계 ${g.n}건</small></div><div class="v-bars">${g.rows.map(([e,n])=>`<button class="v-bar" data-act="dash-filter" data-k="pexp" data-p="${esc(p==="상품 미입력"?"":p)}" data-v="${esc(e)}" data-tip="${esc(p)} ${esc(fmtDate(e))} ${n}건"><span>${esc(fmtDate(e))}</span><div><i style="width:${n/max*100}%"></i></div><em>${n}</em></button>`).join("")}</div></div>`).join("")}</div>`;
+    return `<div class="v-exp v-min5">${gs.map(([p,g],gi)=>`<div class="v-eg" style="--pc:${PROD_COLS[gi]||"var(--v-mut)"}"><div class="v-eg-name" title="${esc(p)}"><b>${esc(p)}</b><small>합계 ${g.n}건</small></div><div class="v-bars">${g.rows.map(([e,n])=>`<button class="v-bar" data-act="dash-filter" data-k="pexp" data-p="${esc(p)}" data-v="${esc(e)}" data-tip="${esc(p)} ${esc(fmtDate(e))} ${n}건"><span>${esc(fmtDate(e))}</span><div><i style="width:${n/max*100}%"></i></div><em>${n}</em></button>`).join("")}</div></div>`).join("")}</div>`;
   };
   const months=[];for(let i=11;i>=0;i--){const d=new Date(y,m-i,1),k=d.getFullYear()+"-"+pad(d.getMonth()+1);months.push({k,label:(d.getMonth()+1)+"월",n:[...items.values()].filter(x=>(x.receivedAt||"").startsWith(k)).length});}
   const mMax=Math.max(1,...months.map(x=>x.n)),peak=months.reduce((a,b)=>b.n>a.n?b:a,months[0]);
@@ -11548,8 +11561,8 @@ function parseDate(v){
 }
 function parseNum(v){if(v==null||v==="")return undefined;const n=Number(String(v).replace(/[,\s원개]/g,""));return isFinite(n)&&n>=0?n:null;}
 /* VOC번호가 있는 행은 기존 VOC를 고치고(파일에 있는 열만), 없는 행은 새로 등록한다. */
-function parseRows(rows,head){
-  const out=[],updates=[],errors=[],seen=new Set();let same_=0;
+function parseRows(rows,head,since){
+  const out=[],updates=[],errors=[],seen=new Set(),stale=[];let same_=0;
   const byCode=new Map();items.forEach(i=>{if(i.code)byCode.set(i.code,i);});
   const present=Object.entries(XL_FIELD).filter(([k])=>head.includes(k)).map(([,f])=>f);
   rows.forEach(({r,row})=>{
@@ -11599,9 +11612,11 @@ function parseRows(rows,head){
       if(f==="major"){if(nv!==!!ex.major)changes[f]=nv;return;}
       if(!same(nv,ex[f]))changes[f]=nv;
     });
-    if(Object.keys(changes).length)updates.push({id:ex.id,code:ex.code,r,changes});else same_++;
+    if(!Object.keys(changes).length)same_++;
+    else if(since&&(+ex.updatedAt||0)>since)stale.push(ex.code||String(r));   /* 파일을 내보낸 뒤 누가 고친 건 */
+    else updates.push({id:ex.id,code:ex.code,r,changes});
   });
-  return {out,updates,errors,unchanged:same_};
+  return {out,updates,errors,unchanged:same_,stale};
 }
 function bulkDialog(html){
   closeBulk();
@@ -11633,7 +11648,8 @@ async function bulkRead(file){
     if(!rows.length)throw new Error("입력된 행이 없습니다.");
     /* 최근 N건만 불러온 상태면 옛 VOC번호가 '없는 번호'로 거절되므로 전체를 먼저 불러온다 */
     if(S.capped&&head.includes("VOC번호")){S.limitN=0;S.loaded=false;subscribeItems();for(let i=0;i<300&&!S.loaded;i++)await new Promise(r=>setTimeout(r,100));if(!S.loaded)throw new Error("전체 VOC를 불러오지 못했습니다. 잠시 뒤 다시 올려 주세요.");}
-    const {out,updates,errors,unchanged}=parseRows(rows,head);
+    const since=+((String(wb.Props&&wb.Props.Comments||"").match(/voc-export:(\d+)/)||[])[1])||0;
+    const {out,updates,errors,unchanged,stale}=parseRows(rows,head,since);
     if(token!==bulkToken||!document.getElementById("vBulk"))return;
     bulkState={out,updates};
     /* 이미 있는 주문번호로 새로 등록하려는 행은 막지 않고 알려만 준다. */
@@ -11642,6 +11658,7 @@ async function bulkRead(file){
     const total=out.length+updates.length;
     show(`<div class="v-kpis" style="grid-template-columns:repeat(3,1fr)"><div class="v-kpi"><span>새로 등록</span><b>${out.length}<small>건</small></b></div><div class="v-kpi"><span>수정</span><b>${updates.length}<small>건</small></b></div><div class="v-kpi"><span>오류</span><b>${errors.length}<small>건</small></b></div></div>
       ${unchanged?`<p class="v-save">바뀐 내용이 없는 ${unchanged.toLocaleString()}건은 그대로 둡니다.</p>`:""}
+      ${stale.length?`<p class="v-warn" style="display:block;margin:8px 0">파일을 내보낸 뒤 다른 곳에서 고친 ${stale.length.toLocaleString()}건은 덮어쓰지 않고 건너뜁니다: ${esc(stale.slice(0,10).join(", "))}${stale.length>10?` 외 ${stale.length-10}건`:""}. 이 건은 새로 내보내서 고쳐 주세요.</p>`:""}
       ${dupNew.length?`<p class="v-warn" style="display:block;margin:8px 0">이미 등록된 주문번호로 새로 등록되는 행이 있습니다: ${dupNew.slice(0,10).join(", ")}행${dupNew.length>10?` 외 ${dupNew.length-10}개`:""}</p>`:""}
       ${updates.length?`<div class="v-errs"><table class="v-simple"><thead><tr><th style="width:64px">행</th><th style="width:90px">VOC번호</th><th>바뀌는 칸</th></tr></thead><tbody>${updates.slice(0,200).map(u=>`<tr style="cursor:default"><td>${u.r}</td><td>${esc(u.code)}</td><td>${esc(Object.keys(u.changes).map(f=>FIELD[f]||f).join(", "))}</td></tr>`).join("")}</tbody></table></div>`:""}
       ${errors.length?`<div class="v-errs"><table class="v-simple"><thead><tr><th style="width:64px">행</th><th>오류 내용</th></tr></thead><tbody>${errors.slice(0,200).map(e=>`<tr style="cursor:default"><td>${e.r}</td><td>${esc(e.errs.join(" · "))}</td></tr>`).join("")}</tbody></table></div><p class="v-save">오류가 있는 행은 저장되지 않습니다. 파일을 고쳐 다시 올리거나, 정상 행만 먼저 저장할 수 있습니다.</p>`:""}
@@ -11723,7 +11740,9 @@ async function exportXlsx(){
   if(!rows.length){toast("내보낼 VOC가 없습니다.");return;}
   try{
     const X=await loadXlsx();
-    X.writeFile(buildWorkbook(X,rows.map(xlRow)),`VOC관리대장_${todayIso()}${maskOn()?"_보안처리":""}.xlsx`);
+    /* 내보낸 시각을 문서 속성에 적어 둔다: 고쳐서 다시 올릴 때 그 뒤에 바뀐 VOC를 덮어쓰지 않으려고 */
+    const wb=buildWorkbook(X,rows.map(xlRow));wb.Props={Title:"VOC관리대장",Comments:"voc-export:"+Math.round(srvNow())};
+    X.writeFile(wb,`VOC관리대장_${todayIso()}${maskOn()?"_보안처리":""}.xlsx`);
     toast(maskOn()?`${rows.length.toLocaleString()}건을 고객정보를 가린 채 내보냈습니다(보고용).`:`${rows.length.toLocaleString()}건을 엑셀로 내보냈습니다. 고쳐서 일괄등록에 올리면 그대로 수정됩니다.`);
   }catch(e){console.error(e);toast(e.message||"엑셀 파일을 만들지 못했습니다.");}
 }
@@ -11813,7 +11832,7 @@ function act(a,v,el){
     case "board-group":S.board.group=v;S.boardMore.clear();S.enter=true;render(true);break;
     case "board-range":{const r=boardRange(v);S.board.preset=v;S.board.from=r.from;S.board.to=r.to;S.boardMore.clear();S.enter=true;render(true);break;}
     case "period":{const sn=window.DBM&&DBM.snapDash(main);S.period=v;S.enter=!sn;render(true);if(sn)DBM.retargetDash(main,sn);break;}
-    case "dash-filter":{const r=dashRange(),k=el.dataset.k;resetFilter();if(k==="expiry")S.filter.q=v;else if(k==="pexp"){S.filter.q=v;if(el.dataset.p)S.filter.product=el.dataset.p;}else S.filter[k]=v;S.filter.from=r.from;S.filter.to=r.to;go("list");break;}
+    case "dash-filter":{const r=dashRange(),k=el.dataset.k;if(window.TK)TK.clearFilters("voc");resetFilter();if(k==="expiry")S.filter.q=v;else if(k==="pexp"){S.filter.q=v;if(el.dataset.p)S.filter.product=el.dataset.p;}else S.filter[k]=v;S.filter.from=r.from;S.filter.to=r.to;go("list");break;}
     case "pick":document.getElementById("vFile").click();break;
     case "photo":openLight(v);break;
     case "photo-del":deletePhoto(S.openId,v);break;
@@ -12533,6 +12552,8 @@ function deleteGroups(keys){
 async function savePlan(){
   const F=fb(),p=plan;if(!p||!(p.fresh.length+p.fill.length))return;
   if(!F){toast("서버에 연결되는 중입니다.");return;}
+  /* 다 불러오기 전에는 이미 있는 줄도 새 줄로 보여 통째로 덮어쓴다(처리 결과·기록이 지워짐) */
+  if(!S.loaded){toast("반품 내역을 다 불러온 뒤에 등록해 주세요.");return;}
   const btn=root.querySelector('[data-act="paste-save"]');if(btn)btn.disabled=true;
   const ups={},ts=F.api.serverTimestamp(),me=who();
   for(const it of p.fresh){const {id,...row}=it;ups["items/"+id]={...row,createdAt:ts,createdBy:me,...(isDone(row.result)?{doneAt:ts,doneBy:me}:{})};}
@@ -12595,7 +12616,7 @@ let boxKey=null;
 function openBoxEdit(g){
   closeBoxEdit();boxKey=g.key;
   const rawVal=f=>uniq(g.lines.map(l=>String((RAW.get(l.id)||{})[f]??"").trim())).join(", ");
-  const opts=f=>uniq([...(f==="seller"?HOMESHOP_LIST:[]),...[...items.values()].map(l=>String((RAW.get(l.id)||{})[f]||"").trim()).filter(Boolean).sort((a,b)=>a.localeCompare(b,"ko"))]).slice(0,300);
+  const opts=f=>uniq([...(f==="seller"?HOMESHOP_LIST:[]),...uniq([...items.values()].map(l=>String((RAW.get(l.id)||{})[f]||"").trim())).sort(KO)]).slice(0,300);   /* 겹친 값을 먼저 빼고 정렬(2만 줄 한국어 정렬 두 번 → 수십 개) */
   const w=document.createElement("div");w.className="v-modal-wrap";w.id="rBoxEd";
   w.innerHTML=`<div class="v-modal r-modal r-boxm" role="dialog" aria-modal="true" aria-label="반품 정보 수정"><h2>반품 정보 수정</h2>
     <p class="v-save">${esc(fmtDate(g.date))} · ${esc(g.no)}번 · ${esc(uniq(g.lines.map(l=>l.customer)).join(", "))}${g.lines.length>1?` · 이 반품의 ${g.lines.length}줄에 모두 적용됩니다`:""}</p>
@@ -12941,6 +12962,8 @@ function body(full){
     list=add.get(-1)||[];out.forEach((g,i)=>{list.push(g);if(add.has(i))list.push(...add.get(i));});
   }
   shown=list;S.pin=shown.slice(0,S.limit).map(g=>g.key);
+  /* 화면에서 빠진 반품(다른 사람이 처리해 탭에서 빠졌거나 검색에서 빠진 줄)은 선택에서도 뺀다: 일괄 처리가 안 보이는 줄을 건드리지 않게 */
+  if(S.sel.size){const ks=new Set(shown.map(g=>g.key));let cut=0;for(const k of [...S.sel])if(!ks.has(k)){S.sel.delete(k);cut=1;}if(cut)selCheck();}
   /* 탭 건수는 한 번 돌며 같이 센다(2만 건을 다섯 번 거르지 않게) */
   let nDone=0,nOut=0,nVoc=0,sbTodo=0;for(const g of base){if(g.done)nDone++;if(g.out)nOut++;if(g.voc.length)nVoc++;if(g.needSb)sbTodo++;}
   const tabs=[["todo","미처리",base.length-nDone],["done","처리완료",nDone],["out","반출",nOut],["voc","VOC",nVoc],["all","전체",base.length]];
@@ -13328,7 +13351,7 @@ function detectCols(cells){
 /* CRM 상담이력(상담 내용·처리 내용 칸이 있는 양식)에서 '주문'으로 세는 상담:
    ① 상담 내용이 주문 문의(주문·구입·구매) ② 처리 내용에 성함 / 연락처 / 주소가 모두 있음
    ③ 입금(계좌이체) 건은 처리 내용에 '입금 확인' 또는 '입금 완료'가 있음. 못 채우면 그 상담은 구매로 세지 않는다. */
-const ASK_RE=/주문|구입|구매/,PAYDONE_RE=/입금\s*(확인|완료)/;
+const ASK_RE=/주문|구입|구매/,PAYDONE_RE=/(?<!미)입금\s*(확인|완료)/;   /* "미입금 확인"은 입금이 아니다 */
 const ADDR_RE=/(서울|부산|대구|인천|광주|대전|울산|세종|경기|강원|충북|충남|충청|전북|전남|전라|경북|경남|경상|제주)|[가-힣]+(시|군|구)\s*[가-힣0-9]+(구|동|읍|면|리|로|길)|[가-힣0-9]+(로|길)\s*\d+/;
 const NAME_STOP=new Set("서울 부산 대구 인천 광주 대전 울산 세종 경기 강원 충북 충남 전북 전남 경북 경남 제주 맥스 카드 일시불 계좌 계좌이체 입금 입금확인 입금완료 주문 주문완료 회원 회원가입 박스 부재중 추가 연락 고객 고객님 수령인 받는분 주소 연락처 성함 사은품 쇼핑백 할부 무이자".split(" "));
 const hasName=t=>String(t).split(/[\/\n,]/).some(seg=>!ADDR_RE.test(seg)&&seg.replace(PHONE_RE," ").replace(/님|[()]/g," ").split(/\s+/).some(w=>(/^[가-힣]{2,4}$/.test(w)||/^[A-Za-z]{2,}$/.test(w))&&!NAME_STOP.has(w)));
@@ -13344,6 +13367,7 @@ console.assert(notOrder("주문문의","홍길동 / 010-1234-5601 / 서울특별
   &&notOrder("주문문의","대전 서구 둔산로 100 한빛빌라 202호 / 김철수 / 010-1234-5602","카드")===""
   &&notOrder("주문 문의","박영수(박민지)/ 010- 1234-5605 / 서울 종로구 종로 1길23","카드")===""
   &&notOrder("전화주문 / 계좌이체","이영희 / 010-1234-5603 / 부산광역시 중구 중앙대로 1 / *미입금 종결","계좌이체")==="unpaid"
+  &&notOrder("주문문의","홍길동 / 010-1234-5601 / 서울특별시 중구 세종대로 110 / 미입금 확인 후 취소","계좌이체")==="unpaid"
   &&notOrder("주문문의","6+1 296,000원 안내","")==="info"&&notOrder("가격문의","홍길동 / 010-1234-5601 / 서울 마포구 마포대로 31","")==="ask","CRM 주문 판정 자가 점검 실패");
 /* 엑셀에서 복사한 표 → 행×칸. 줄바꿈이 든 칸은 엑셀이 "…"로 감싸 주므로 그 안의 줄바꿈은 행으로 나누지 않는다. */
 function splitTable(raw){
@@ -13419,13 +13443,14 @@ console.assert((()=>{
 
 /* 전환 통계: 목록의 번호 중 전화주문 Raw에 나온 번호. 기준일(발송일) 이후 주문만 센다(날짜 없는 줄은 셈). */
 function convOf(list,raw,since){
-  const set=new Set(list.phones||[]),p=parseRows(raw),buyers=new Map();let orders=0,revenue=0,outside=0,before=0,notOrd=0;
-  for(const r of p.rows){
+  const set=new Set(list.phones||[]),p=parseRows(raw),buyers=new Map();let orders=0,revenue=0,outside=0,before=0,notOrd=0,i=-1;
+  for(const r of p.rows){i++;
     if(r.isOrder===false){notOrd++;continue;}
     if(!set.has(r.phone)){outside++;continue;}
     if(since&&r.date&&r.date<since){before++;continue;}
-    orders++;revenue+=r.amount||0;const b=buyers.get(r.phone)||{orders:0,amount:0,prods:new Set()};b.orders++;b.amount+=r.amount||0;if(r.product)b.prods.add(r.product);buyers.set(r.phone,b);
+    revenue+=r.amount||0;const b=buyers.get(r.phone)||{ord:new Set(),amount:0,prods:new Set()};b.ord.add(r.orderNo||(r.recNo&&"n"+r.recNo)||r.date||"#"+i);b.amount+=r.amount||0;if(r.product)b.prods.add(r.product);buyers.set(r.phone,b);
   }
+  for(const b of buyers.values())orders+=b.ord.size;   /* 주문 수 = 상품 여러 줄짜리 주문은 1번(customersOf와 같은 규칙) */
   const byProd={};for(const b of buyers.values())for(const x of b.prods)byProd[x]=(byProd[x]||0)+1;
   return {targets:set.size,buyers:buyers.size,buyerPhones:[...buyers.keys()],amt:Object.fromEntries([...buyers].map(([k,b])=>[k,b.amount])),orders,revenue,outside,before,notOrd,skipped:p.skipped,byProd,col:p.col};
 }
@@ -13436,6 +13461,7 @@ console.assert((()=>{
 })(),"CRM 상담이력 양식 읽기 자가 점검 실패");
 console.assert((()=>{const r=convOf({phones:["01011111111","01022222222","01033333333"]},"주문일\t이름\t연락처\t상품\t금액\n2026-11-25\ta\t010-1111-1111\t두뇌엔닥터PS맥스\t89000\n2026-11-26\ta\t010-1111-1111\t두뇌엔닥터PS맥스\t89000\n2026-11-01\tb\t010-2222-2222\tx\t10000\n2026-11-25\tz\t010-9999-9999\tx\t5000","2026-11-23");
   return r.buyers===1&&r.orders===2&&r.revenue===178000&&r.before===1&&r.outside===1&&r.byProd["두뇌엔닥터PS맥스"]===1&&r.amt["01011111111"]===178000;})(),"CRM 전환 통계 자가 점검 실패");
+console.assert(convOf({phones:["01011111111"]},"주문일\t이름\t연락처\t상품\t금액\t주문번호\n2026-11-25\ta\t010-1111-1111\tx\t1000\tA1\n2026-11-25\ta\t010-1111-1111\ty\t2000\tA1\n2026-11-26\ta\t010-1111-1111\tx\t1000\tA2","").orders===2,"CRM 전환: 한 주문의 여러 줄은 1번으로 세야 함");
 
 /* ---------- 상태 ---------- */
 /* CRM 1건 = 대상 추출 1번. crm/lists/<id>: 이름·조건·기준일·발송일·대상(targets)·전화주문 Raw·전환 통계(conv). */
@@ -13665,7 +13691,7 @@ function drawTplModal(){
 async function editTpl(k){
   const x=k?tpls[k]:{name:"",text:""};if(k&&!x)return;
   const name=await uiPrompt("템플릿 이름",{value:x.name||"",max:60});if(name==null||!name.trim())return;
-  const text=await uiPrompt("템플릿 문구",{value:x.text||"",max:2000});if(text==null||!text.trim())return;
+  const text=await uiPrompt("템플릿 문구",{value:x.text||"",max:2000,multi:true});if(text==null||!text.trim())return;
   const F=fb();if(!F)return;
   try{await F.api.set(cref("templates/"+(k||"t"+uid())),{name:name.trim(),text:text.trim(),updatedAt:F.api.serverTimestamp(),updatedBy:who()});toast(k?"템플릿을 수정했습니다.":"템플릿을 추가했습니다.");}catch(e){console.error(e);toast(failMsg("저장하지 못했습니다.",e));}
 }
@@ -14068,7 +14094,8 @@ function paint(key){
   freeze(t,p.freeze!=null?p.freeze:def.freeze,wOf);
 }
 function freeze(t,n,wOf){
-  const ths=heads(t),prev=t._fz==null?-1:t._fz,upto=Math.max(n,prev,1);
+  /* 원래 붙어 있던 칸(sticky)을 뒤로 옮겼어도 풀어 준다: 안 그러면 가로로 밀 때 고정 칸 위에 겹친다 */
+  const ths=heads(t),prev=t._fz==null?-1:t._fz,upto=Math.max(n,prev,1,ths.reduce((m,th,i)=>th.classList.contains("sticky")?i:m,0));
   let left=0;const lefts=[];ths.forEach((th,i)=>{lefts[i]=left;if(i<n&&!th.classList.contains("tk-hide"))left+=wOf(th);});
   /* 앞쪽 몇 칸만 손본다(고정 칸 + 원래 붙어 있던 칸) */
   [t.tHead.rows[0],...bodyRows(t)].forEach(r=>{const cs=r.cells;for(let i=0;i<=upto&&i<cs.length;i++){const c=cs[i];
@@ -14492,7 +14519,7 @@ function draw(){
   const q=document.getElementById("hQ"),keep=q?{v:q.value,f:document.activeElement===q,s:q.selectionStart}:null;
   main.innerHTML=html;
   if(window.DBM)DBM.track("home",main,"b[data-n]",(e,i)=>(e.closest("[data-act]")?.dataset.act||"")+i);
-  if(animated)root.classList.add("h-still");
+  if(animated&&!root.classList.contains("h-still"))root.classList.add("h-still");   /* 이미 있어도 add는 바뀜 알림을 보내 탭줄·대시보드를 다시 그리게 한다 */
   if(keep){const n=document.getElementById("hQ");n.value=keep.v;if(keep.f){n.focus();n.setSelectionRange(keep.s,keep.s);if(keep.v.trim())heroRes();}}
   if(!animated&&R&&voc){animated=true;countUp();}
 }
@@ -14677,7 +14704,7 @@ root.addEventListener("click",e=>{
 });
 /* 홈에서는 FAQ 단축키가 숨은 FAQ 화면을 건드리지 않게 하고, '/'는 홈 검색창으로 보낸다. */
 window.addEventListener("keydown",e=>{
-  if(!root.classList.contains("on")||e.target.id==="hQ"||(e.target.closest&&e.target.closest(".side,.ui-dlg-wrap,#vocApp,#cmdK,#xtPanel,.dp-click")))return;
+  if(!root.classList.contains("on")||e.target.id==="hQ"||(e.target.closest&&e.target.closest(".side,.ui-dlg-wrap,#vocApp,#cmdK,#xtPanel,.dp-click,.tabbar")))return;
   if(document.getElementById("vocApp")?.classList.contains("on"))return;
   const typing=/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement&&document.activeElement.tagName||"");
   if(!typing&&e.key==="/"&&!e.ctrlKey&&!e.metaKey){e.preventDefault();document.getElementById("hQ")?.focus();}
@@ -14995,7 +15022,7 @@ nav.addEventListener("click",e=>{const a=e.target.closest("[data-dp]"),b=e.targe
 /* 홈 스크립트가 창(capture)에서 키를 막으므로 같은 단계에서 받는다 */
 addEventListener("keydown",e=>{
   if(!root.classList.contains("on")||e.altKey||e.ctrlKey||e.metaKey||(e.key!=="ArrowLeft"&&e.key!=="ArrowRight"))return;
-  if(e.target.closest&&e.target.closest("input,textarea,select,[contenteditable],.dp-modal"))return;
+  if(e.target.closest&&e.target.closest("input,textarea,select,[contenteditable],.dp-modal,.tabbar"))return;
   e.preventDefault();if(e.repeat)return;goT(page+(e.key==="ArrowRight"?1:-1),e.key==="ArrowRight"?"vt-next":"vt-prev");
 },true);
 /* 홈이 열릴 때마다 보던 쪽을 그린다 */
