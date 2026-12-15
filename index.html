@@ -7871,9 +7871,11 @@ document.getElementById("homeBtn").addEventListener("click", () => {
 (function(){
   const ta = document.getElementById("topActions"), root = document.documentElement;
   if(!ta) return;
-  const update = () => root.style.setProperty("--actions-w", (ta.offsetWidth + 24) + "px");
-  update();
-  if("ResizeObserver" in window) new ResizeObserver(update).observe(ta);
+  /* 처음에는 지난번 너비로 두고(파싱 도중 문서 전체 배치를 계산하지 않게), 실제 너비는 ResizeObserver가 첫 그리기 전에 맞춘다(같으면 그대로) */
+  let last = ""; try { last = localStorage.getItem("cs_actions_w") || ""; } catch(e) {}
+  if(last) root.style.setProperty("--actions-w", last);
+  const update = () => { const v = (ta.offsetWidth + 24) + "px"; if(v === last) return; last = v; root.style.setProperty("--actions-w", v); try { localStorage.setItem("cs_actions_w", v); } catch(e) {} };
+  if("ResizeObserver" in window) new ResizeObserver(update).observe(ta); else update();
   window.addEventListener("resize", update);
 })();
 
@@ -11770,7 +11772,7 @@ function render(force){
   if(v==="list")listBody();
   if(v==="dash"){const db=document.getElementById("vDashBody");if(db)db._h=S._dashH;fitDash();}
   if(S.enter){const pg=main.querySelector(".v-page");if(pg)pg.classList.add("v-enter");S.enter=false;if(pg&&S.view==="dash")animateNums(pg);}
-  main.scrollTop=top;growAreas();hydrateThumbs();
+  if(top)main.scrollTop=top;growAreas();hydrateThumbs();
   if(focusKey){const el=main.querySelector(focusKey);if(el)el.focus({preventScroll:true});}
   syncOpenSubs();showConflicts();
 }
@@ -12385,19 +12387,25 @@ console.assert(ordBase("20240119649308001001001")==="20240119649308"&&ordBase("2
 /* 왼쪽 메뉴 "반품 관리" 옆 미처리 건수. 기준일을 넘긴 반품이 있으면 빨갛게 한다. */
 function badge(){
   const b=document.getElementById("openReturnBtn");if(!b)return;
-  const all=S.loaded&&!S.err?groups():[],todo=all.filter(g=>!g.done),aged=todo.filter(g=>g.age>AGED).length;
-  /* 홈 화면에 쓸 요약 */
-  window.returnsInfo={loaded:S.loaded,err:S.err,todo:todo.length,aged,pending:todo.filter(g=>g.pending).length,sb:all.filter(g=>g.needSb).length,
-    month:all.filter(g=>g.date.slice(0,7)===todayIso().slice(0,7)).length,
-    /* 이번 달 반품 중 미처리, 이번 달 1일~오늘 날짜별 반품 건수 */
-    mTodo:todo.filter(g=>g.date.slice(0,7)===todayIso().slice(0,7)).length,mAged:todo.filter(g=>g.date.slice(0,7)===todayIso().slice(0,7)&&g.age>AGED).length,
-    days:Array.from({length:Number(todayIso().slice(8))},(_,i)=>{const iso=todayIso().slice(0,8)+pad(i+1);return [iso,all.filter(g=>g.date===iso).length];}),aging:AGED};
+  const all=S.loaded&&!S.err?groups():[],today=todayIso(),ym=today.slice(0,7),perDay=new Map();
+  /* 2만 건을 한 번만 돌며 센다(전에는 조건마다·날짜마다 다시 거르고, 줄마다 오늘 날짜를 새로 만들었다) */
+  let todo=0,aged=0,pending=0,sb=0,month=0,mTodo=0,mAged=0;
+  for(const g of all){
+    if(g.needSb)sb++;
+    const m=g.date.slice(0,7)===ym;if(m)month++;
+    perDay.set(g.date,(perDay.get(g.date)||0)+1);
+    if(!g.done){todo++;const a=g.age>AGED;if(a)aged++;if(g.pending)pending++;if(m){mTodo++;if(a)mAged++;}}
+  }
+  /* 홈 화면에 쓸 요약 — 이번 달 반품 중 미처리, 이번 달 1일~오늘 날짜별 반품 건수 */
+  window.returnsInfo={loaded:S.loaded,err:S.err,todo,aged,pending,sb,month,mTodo,mAged,
+    days:Array.from({length:Number(today.slice(8))},(_,i)=>{const iso=today.slice(0,8)+pad(i+1);return [iso,perDay.get(iso)||0];}),aging:AGED};
   document.dispatchEvent(new Event("returns-change"));
   let el=b.querySelector(".r-badge");
-  if(!todo.length){if(el)el.remove();return;}
+  if(!todo){if(el)el.remove();return;}
   if(!el){el=document.createElement("small");b.appendChild(el);}
-  el.className="r-badge"+(aged?" aged":"");el.textContent=todo.length.toLocaleString();
-  el.title=`미처리 반품 ${todo.length}건`+(aged?` (${AGED}일 넘음 ${aged}건)`:"");
+  /* 값이 같으면 건드리지 않는다(고치면 화면 배치를 다시 계산해야 해서, 바로 뒤 반품 표를 그릴 때 그 자리에서 계산하게 된다) */
+  const cn="r-badge"+(aged?" aged":""),tx=todo.toLocaleString(),ti=`미처리 반품 ${todo}건`+(aged?` (${AGED}일 넘음 ${aged}건)`:"");
+  if(el.className!==cn)el.className=cn;if(el.textContent!==tx)el.textContent=tx;if(el.title!==ti)el.title=ti;
   if(window.DBM)DBM.track("badge",b,".r-badge");
 }
 /* ---------- 함께 작업 중인 사람 ----------
@@ -12861,18 +12869,20 @@ function drawFilters(all){
 /* 처리결과·사방넷 표시만 바뀌었을 때는(잰 열이 그대로라) 다시 재지 않는다. 줄 수나 VOC 연결이 바뀌면 다시 잰다. */
 let cwN=-1,cwV=null,cwBase=null;
 const cvx=document.createElement("canvas").getContext("2d");
+/* 잰 글자 폭은 글꼴이 새로 들어올 때까지 기억한다(반품이 한 건 늘 때마다 2만 건을 처음부터 다시 재지 않게) */
+const TWC=new Map(),DWC=new Map();let cvFont="";
 function colWidths(all,avail){
   if(cwN!==items.size||cwV!==vocIdx||!cwBase){
     const fam=getComputedStyle(root||document.body).fontFamily,PAD=10;
     /* 같은 글자(같은 상품명·판매처 등)는 한 번만 잰다 */
-    const twc=new Map(),tw=(s,size=13,wt=400)=>{const k=size+"|"+wt+"|"+s;let v=twc.get(k);if(v===undefined){cvx.font=`${wt} ${size}px ${fam}`;v=cvx.measureText(String(s==null?"":s)).width;twc.set(k,v);}return v;};
+    const tw=(s,size=13,wt=400)=>{const k=fam+"|"+size+"|"+wt+"|"+s;let v=TWC.get(k);if(v===undefined){const f=`${wt} ${size}px ${fam}`;if(cvFont!==f){cvx.font=f;cvFont=f;}v=cvx.measureText(String(s==null?"":s)).width;TWC.set(k,v);}return v;};
     /* 아주 드문 긴 값(상위 0.5%)은 기준에서 빼고 '…'로 자른다(마우스를 올리면 전체가 보인다). */
     const mx=(list,f)=>{const v=list.map(f).sort((a,b)=>a-b);return v.length?v[Math.floor((v.length-1)*.995)]:0;};
     const lines=all.flatMap(g=>g.lines);
     const seller=Math.min(130,mx(all,g=>{const [m,...s]=String(g.seller||"").split("_");return Math.max(tw(m,13,500),tw(s.join(" "),11.5));}));
     const cust=Math.min(200,mx(all,g=>Math.max(tw(uniq(g.lines.map(l=>l.customer)).join(", ")),g.voc.length?48:0)));
     /* 숫자는 칸 너비가 같은 글꼴(tabular)로 그려서 캔버스로는 좁게 재진다. 화면에 실제로 그려 잰다. */
-    const dw=(s,size)=>{const sp=document.createElement("span");sp.style.cssText=`position:absolute;visibility:hidden;white-space:nowrap;font:400 ${size}px ${fam};font-variant-numeric:tabular-nums`;sp.textContent=s;(root||document.body).appendChild(sp);const w=sp.getBoundingClientRect().width;sp.remove();return w;};
+    const dw=(s,size)=>{const dk=fam+"|"+size+"|"+s;if(DWC.has(dk))return DWC.get(dk);const sp=document.createElement("span");sp.style.cssText=`position:absolute;visibility:hidden;white-space:nowrap;font:400 ${size}px ${fam};font-variant-numeric:tabular-nums`;sp.textContent=s;(root||document.body).appendChild(sp);const w=sp.getBoundingClientRect().width;sp.remove();DWC.set(dk,w);return w;};
     const tl=mx(lines,l=>Math.max(String(l.retTrack||"").length,String(l.orgTrack||"").length+3));
     const trk=dw("0".repeat(tl),12);
     cwBase=[36,Math.ceil(dw("00.00.00",13)+22+PAD),Math.ceil(Math.max(seller,tw("판매처",12.5))+PAD),Math.ceil(Math.max(cust,tw("고객명",12.5))+PAD),
@@ -12882,7 +12892,9 @@ function colWidths(all,avail){
   const fixed=cwBase.reduce((a,b)=>a+b,0),rest=Math.max(0,avail-fixed),memo=Math.round(Math.min(340,Math.max(110,rest*.36)));
   return {cols:[...cwBase.slice(0,6),memo,...cwBase.slice(6),0],min:fixed+memo+200};
 }
-document.fonts&&document.fonts.ready.then(()=>{cwBase=null;draw();});
+const fontsIn=()=>{TWC.clear();DWC.clear();cvFont="";cwBase=null;};
+document.fonts&&document.fonts.ready.then(()=>{fontsIn();draw();});
+document.fonts&&document.fonts.addEventListener&&document.fonts.addEventListener("loadingdone",()=>{fontsIn();if(root&&root.classList.contains("on"))draw();});
 const setH=(el,h)=>{if(el&&el._h!==h){el._h=h;el.innerHTML=h;}};
 /* 선택 작업 줄은 처음 나타날 때만 올라오는 움직임을 주고, 건수만 바뀔 때는 그대로 둔다 */
 const setBar=h=>{const el=document.getElementById("rBar");setH(el,h&&el&&el._h?h.replace('class="v-bulkbar','class="v-bulkbar r-still'):h);};
@@ -13982,14 +13994,22 @@ function apply(t,key,opt){
   /* 칸마다 원래 열 번호(ci)를 붙여 둔다. 열을 옮겨도 설정은 이 번호로 찾는다. */
   ths.forEach((th,i)=>th.dataset.ci=i);   /* 본문 칸 번호는 열을 옮길 때만 붙인다(reorder) */
   const cg0=t.querySelector(":scope>colgroup");if(cg0)[...cg0.children].forEach((c,i)=>c.dataset.ci=i);
-  /* 기본값(설정 전 모습)을 먼저 잰다 */
-  const def={w:ths.map(th=>Math.round(th.getBoundingClientRect().width)),names:ths.map((th,i)=>i?th.textContent.replace(/[↑↓]/g,"").trim():"선택"),
-    rowH:Math.round((bodyRows(t)[0]||{getBoundingClientRect:()=>({height:0})}).getBoundingClientRect().height)||0,freeze:opt&&opt.freeze||0};
-  live.set(key,{t,def,opt:opt||{}});
-  paint(key);
+  /* 크기에 영향 없는 손잡이(절대 위치)·표 설정 버튼(표 밖)을 먼저 붙인다 — 잰 다음 붙이면 표 배치를 한 번 더 계산한다 */
   handles(t,key);
   button(t,key);
+  /* 기본값(설정 전 모습). 폭·높이를 바꾸는 설정(열 폭·행 높이·숨기기·줄바꿈)이 있으면 입히기 전에 지금 잰다.
+     없으면 처음 쓸 때(열 고정·표 설정·열 폭 조절) 잰다 — 그때도 표는 설정 전 모습 그대로라 값이 같다. 새 표마다 배치를 미리 계산하지 않게. */
+  let m=null;
+  const measure=()=>{if(!m){const w=[];heads(t).forEach(th=>w[ciOf(th)]=Math.round(th.getBoundingClientRect().width));
+    m={w,rowH:Math.round((bodyRows(t)[0]||{getBoundingClientRect:()=>({height:0})}).getBoundingClientRect().height)||0};}return m;};
+  const def={get w(){return measure().w;},get rowH(){return measure().rowH;},names:ths.map((th,i)=>i?th.textContent.replace(/[↑↓]/g,"").trim():"선택"),freeze:opt&&opt.freeze||0,measure};
+  if(sizes(pref(key)))measure();
+  live.set(key,{t,def,opt:opt||{}});
+  paint(key);
 }
+const sizes=p=>!!((p.cols&&Object.keys(p.cols).length)||p.rowH||(p.hide&&Object.keys(p.hide).length)||(p.wrap&&Object.keys(p.wrap).length));
+/* 칸의 최소 폭(CSS로 정해짐)은 표·열·클래스마다 한 번만 읽는다 — 읽을 때마다 새 표 전체의 스타일·배치를 그 자리에서 계산하게 된다 */
+const minWC=new Map(),minW=(key,td)=>{if(!td)return 0;const k=key+"|"+td.dataset.ci+"|"+td.className;let v=minWC.get(k);if(v===undefined){v=parseFloat(getComputedStyle(td).minWidth)||0;minWC.set(k,v);}return v;};
 const ciOf=c=>Number(c.dataset.ci);
 /* 저장된 열 순서(원래 번호 목록). 선택 칸(0)은 늘 맨 앞, 새로 생긴 열은 끝에 붙인다. */
 function orderOf(key,n){
@@ -14010,6 +14030,7 @@ function reorder(t,key){
 function paint(key){
   const L=live.get(key);if(!L||!L.t.isConnected)return;
   const {t,def}=L,p=pref(key);
+  if(sizes(p))def.measure();   /* 폭·높이를 바꾸는 설정을 처음 입히기 전에 설정 전 모습을 재 둔다 */
   reorder(t,key);
   const ths=heads(t);
   /* 열 폭 */
@@ -14020,7 +14041,7 @@ function paint(key){
     /* 맨 끝(보이는) 열은 폭을 비워 남는 자리를 채우게 한다 → 가로 스크롤이 생기지 않는다(최소 160px). */
     const hid=p.hide||{},kids=[...cg.children],lastVis=[...kids].reverse().find(c=>!hid["c"+ciOf(c)]);
     let sum=0;kids.forEach(c=>{const i=ciOf(c);if(c===lastVis){c.style.width="";return;}const w=i===0?def.w[0]:(p.cols["c"+i]||def.w[i]);c.style.width=w+"px";if(!hid["c"+i])sum+=w;});
-    const lastTd=lastVis&&t.querySelector(`tbody td[data-ci="${ciOf(lastVis)}"]`),lastMin=lastVis?Math.max(160,parseFloat(lastTd&&getComputedStyle(lastTd).minWidth)||0):0;
+    const lastTd=lastVis&&t.querySelector(`tbody td[data-ci="${ciOf(lastVis)}"]`),lastMin=lastVis?Math.max(160,minW(key,lastTd)):0;
     t.classList.add("tk-cw");t.style.width="100%";t.style.minWidth=(sum+lastMin)+"px";
   }else if(t.classList.contains("tk-cw")){t.classList.remove("tk-cw");t.style.width="";t.style.minWidth="";}
   /* 행 높이: 정하면 칸 안 내용을 감싸 그 높이에서 자른다 */
@@ -14048,7 +14069,7 @@ function paint(key){
 }
 function freeze(t,n,wOf){
   const ths=heads(t),prev=t._fz==null?-1:t._fz,upto=Math.max(n,prev,1);
-  let left=0;const lefts=[];ths.forEach((th,i)=>{lefts[i]=left;if(i<=upto&&!th.classList.contains("tk-hide"))left+=wOf(th);});
+  let left=0;const lefts=[];ths.forEach((th,i)=>{lefts[i]=left;if(i<n&&!th.classList.contains("tk-hide"))left+=wOf(th);});
   /* 앞쪽 몇 칸만 손본다(고정 칸 + 원래 붙어 있던 칸) */
   [t.tHead.rows[0],...bodyRows(t)].forEach(r=>{const cs=r.cells;for(let i=0;i<=upto&&i<cs.length;i++){const c=cs[i];
     c.classList.remove("tk-fz","tk-fzl","tk-unfz");
@@ -15723,11 +15744,20 @@ const num=s=>Number(String(s).replace(/[^\d.-]/g,""));
 const digitSeq=(d0,d1,up)=>{const n=up?(d1-d0+10)%10:(d0-d1+10)%10,q=[];for(let i=0;i<=n;i++)q.push(up?(d0+i)%10:(d0-i+10)%10);return q;};
 /* 굴리는 중이면 화면의 글자 대신 굴러갈 목표 숫자 */
 const shown=e=>{const o=e.querySelector(".dbm-odo");return o?o.dataset.v:e.textContent.trim();};
+/* tn: 지금 to가 적힌 글자 마디. 자리마다 옛 숫자에서 새 숫자로 굴리고, 끝나면 글자 마디로 되돌린다.
+   여러 숫자를 한꺼번에 굴릴 때 숫자마다 화면 배치를 다시 재지 않도록, 모아 두었다가 읽기(보이는지) → 고치기 순서로 한 번에 한다. */
+const rollQ=[];
 function rollNode(tn,from,to){
-  /* tn: 지금 to가 적힌 글자 마디. 자리마다 옛 숫자에서 새 숫자로 굴리고, 끝나면 글자 마디로 되돌린다 */
   if(reduce.matches||!tn||tn.nodeType!==3||from===to)return;
-  const host=tn.parentElement;if(!host||!host.isConnected||!host.offsetParent)return;
   const a=String(from),b=String(to);if(!/\d/.test(a)||!/\d/.test(b))return;
+  if(!rollQ.length)queueMicrotask(flushRolls);
+  rollQ.push([tn,a,b]);
+}
+function flushRolls(){
+  const q=rollQ.splice(0),vis=q.map(([tn])=>{const h=tn.parentElement;return !!(h&&h.isConnected&&h.offsetParent);});
+  q.forEach((x,i)=>{if(vis[i])roll(...x);});
+}
+function roll(tn,a,b){
   const up=num(b)>=num(a),n=b.length,pad=a.padStart(n," ").slice(-n);
   const wrap=document.createElement("span");wrap.className="dbm-odo";wrap.dataset.v=b;
   const cols=[];
@@ -15746,9 +15776,10 @@ function rollNode(tn,from,to){
   tn.replaceWith(wrap);
   let end=0;
   cols.forEach(({st,steps,pos})=>{
-    const h=st.firstChild.offsetHeight,dist=steps*h,delay=pos*40,dur=420+Math.min(steps,6)*25;
+    /* 숫자 띠는 (steps+1)칸 높이라, steps칸 이동 = 띠 높이의 steps/(steps+1) — 재지 않고 비율로 옮긴다 */
+    const dist=(steps/(steps+1)*100).toFixed(4)+"%",delay=pos*40,dur=420+Math.min(steps,6)*25;
     end=Math.max(end,delay+dur);
-    st.animate(up?[{transform:"translateY(0)"},{transform:`translateY(${-dist}px)`}]:[{transform:`translateY(${-dist}px)`},{transform:"translateY(0)"}],{duration:dur,delay,easing:EASE_OUT,fill:"both"});
+    st.animate(up?[{transform:"translateY(0)"},{transform:`translateY(-${dist})`}]:[{transform:`translateY(-${dist})`},{transform:"translateY(0)"}],{duration:dur,delay,easing:EASE_OUT,fill:"both"});
   });
   setTimeout(()=>{if(wrap.isConnected)wrap.replaceWith(document.createTextNode(b));},end+30);
 }
@@ -15788,15 +15819,19 @@ function snapDash(scope){
 function retargetDash(scope,s){
   if(!s||!scope)return;
   let ci=0,bi=0;
+  /* 먼저 모두 재고(배치 한 번), 그다음 움직임을 건다 — 막대마다 재고 고치기를 번갈아 하면 막대 수만큼 배치를 다시 계산한다 */
+  const bars=[];
   scope.querySelectorAll(".v-colm,.v-bar").forEach(el=>{
     const i=el.querySelector("i");if(!i)return;
     const col=el.matches(".v-colm"),o=s.bars.get(barKey(el)),d=(col?ci++:bi++)*(col?14:24);
-    const nowSize=col?i.offsetHeight:i.offsetWidth,was=o?(col?o.h:o.w):0;
-    const f=nowSize?was/nowSize:1;
+    bars.push({el,i,col,o,d,size:col?i.offsetHeight:i.offsetWidth,top:o?el.getBoundingClientRect().top:0});
+  });
+  bars.forEach(({el,i,col,o,d,size,top})=>{
+    const was=o?(col?o.h:o.w):0,f=size?was/size:1;
     i.style.animation="none";i.style.transformOrigin=col?"center bottom":"left center";
     if(Math.abs(f-1)>.01)i.animate([{transform:col?`scaleY(${f})`:`scaleX(${f})`},{transform:"none"}],{duration:520,delay:d,easing:EASE_OUT,fill:"backwards"});
     if(o){
-      const dy=o.top-el.getBoundingClientRect().top;
+      const dy=o.top-top;
       if(Math.abs(dy)>2)el.animate([{transform:`translateY(${dy}px)`},{transform:"none"}],{duration:520,easing:EASE_OUT});
       const em=el.querySelector("em");if(em){em.style.animation="none";const tn=firstText(em);if(tn&&o.em!=null&&o.em!==tn.nodeValue.trim())rollNode(tn,o.em,tn.nodeValue.trim());}
     }
