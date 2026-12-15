@@ -11751,7 +11751,7 @@ function render(force){
   if(!force&&S.view==="list"&&document.getElementById("vListBody")){listBody();hydrateThumbs();return;}
   /* 대시보드: Firebase 실시간 갱신 때는 본문만 다시 계산하고, 결과가 같으면 화면을 건드리지 않는다(애니메이션도 다시 돌지 않음). */
   if(!force&&!S.enter&&S.view==="dash"&&!typing&&S.loaded){const body=document.getElementById("vDashBody"),bn=(S.err?`<div class="v-banner" role="alert">${esc(S.err)}</div>`:"")+cappedNote();
-    if(body&&main._bn===bn){const html=dashBody();if(body._h!==html){body._h=html;body.classList.remove("v-enter");const pg=body.closest(".v-page");if(pg)pg.classList.remove("v-enter");body.innerHTML=html;fitDash();}return;}}
+    if(body&&main._bn===bn){const html=dashBody();if(body._h!==html){const sn=window.DBM&&DBM.snapDash(body);body._h=html;body.classList.remove("v-enter");const pg=body.closest(".v-page");if(pg)pg.classList.remove("v-enter");body.innerHTML=html;fitDash();if(sn)DBM.retargetDash(body,sn);}return;}}
   /* 입력 중(한글 조합 포함)에는 화면을 다시 그리지 않고, 입력이 끝난 뒤 반영한다. */
   if(!force&&typing&&(S.view==="detail"||S.view==="settings"||S.view==="dash"||S.view==="board")){
     S.deferred=true;
@@ -11810,7 +11810,7 @@ function act(a,v,el){
     case "board-more":if(S.boardMore.has(v))S.boardMore.delete(v);else S.boardMore.add(v);redrawBoard();break;
     case "board-group":S.board.group=v;S.boardMore.clear();S.enter=true;render(true);break;
     case "board-range":{const r=boardRange(v);S.board.preset=v;S.board.from=r.from;S.board.to=r.to;S.boardMore.clear();S.enter=true;render(true);break;}
-    case "period":S.period=v;S.enter=true;render(true);break;
+    case "period":{const sn=window.DBM&&DBM.snapDash(main);S.period=v;S.enter=!sn;render(true);if(sn)DBM.retargetDash(main,sn);break;}
     case "dash-filter":{const r=dashRange(),k=el.dataset.k;resetFilter();if(k==="expiry")S.filter.q=v;else if(k==="pexp"){S.filter.q=v;if(el.dataset.p)S.filter.product=el.dataset.p;}else S.filter[k]=v;S.filter.from=r.from;S.filter.to=r.to;go("list");break;}
     case "pick":document.getElementById("vFile").click();break;
     case "photo":openLight(v);break;
@@ -11902,7 +11902,7 @@ function build(){
       if(S.period!=="custom"){const r=dashRange();S.dashFrom=r.from;S.dashTo=r.to;S.period="custom";root.querySelectorAll(".v-seg button").forEach(b=>{b.classList.remove("on");b.setAttribute("aria-pressed","false");});}
       if(t.dataset.dash==="from")S.dashFrom=t.value;else S.dashTo=t.value;
       root.querySelectorAll("[data-dash]").forEach(x=>x.classList.toggle("set",!!x.value));
-      const body=document.getElementById("vDashBody");if(body){body.innerHTML=body._h=dashBody();body.classList.add("v-enter");animateNums(body);fitDash();}
+      const body=document.getElementById("vDashBody");if(body){const sn=window.DBM&&DBM.snapDash(body);body.innerHTML=body._h=dashBody();if(sn){fitDash();DBM.retargetDash(body,sn);}else{body.classList.add("v-enter");animateNums(body);fitDash();}}
       return;
     }
     if(t.id==="vFile"){if(t.files.length)addFiles(t.files,S.openId);t.value="";return;}
@@ -12398,6 +12398,7 @@ function badge(){
   if(!el){el=document.createElement("small");b.appendChild(el);}
   el.className="r-badge"+(aged?" aged":"");el.textContent=todo.length.toLocaleString();
   el.title=`미처리 반품 ${todo.length}건`+(aged?` (${AGED}일 넘음 ${aged}건)`:"");
+  if(window.DBM)DBM.track("badge",b,".r-badge");
 }
 /* ---------- 함께 작업 중인 사람 ----------
    반품 화면을 연 사람마다 returns/presence/<clientId>에 이름·체크한 반품·마지막 처리를 올린다.
@@ -12932,6 +12933,7 @@ function body(full){
   let nDone=0,nOut=0,nVoc=0,sbTodo=0;for(const g of base){if(g.done)nDone++;if(g.out)nOut++;if(g.voc.length)nVoc++;if(g.needSb)sbTodo++;}
   const tabs=[["todo","미처리",base.length-nDone],["done","처리완료",nDone],["out","반출",nOut],["voc","VOC",nVoc],["all","전체",base.length]];
   setH(document.getElementById("rTabs"),`<div class="v-tabs" role="tablist">${tabs.map(t=>`<button type="button" class="v-tab${S.tab===t[0]?" on":""}" role="tab" aria-selected="${S.tab===t[0]}" data-act="tab" data-v="${t[0]}">${t[1]}<small>${t[2]}</small>${t[0]==="done"&&sbTodo?`<span class="v-pill t-red r-sbn" title="사방넷 반품처리 안 한 건 ${sbTodo}건">사방넷 ${sbTodo}</span>`:""}</button>`).join("")}<button type="button" class="v-btn r-logbtn" data-act="log">수정기록</button></div>`);
+  if(window.DBM)DBM.track("rtabs",document.getElementById("rTabs"),".v-tab small",e=>e.parentElement.dataset.v);
   if(!shown.length){
     b._head=null;
     setH(b,!items.size?`<div class="v-blank"><b>아직 등록된 반품이 없습니다</b>엑셀에서 반품 내역 행을 복사한 뒤 이 화면에서 Ctrl+V 하세요.<br><button type="button" class="v-btn primary" data-act="paste">${ic("up")}붙여넣기 등록</button></div>`
@@ -14468,6 +14470,7 @@ function draw(){
   /* 검색어를 치는 중에 다시 그려도 입력 내용과 커서를 지킨다. 등장 모션은 처음 한 번만. */
   const q=document.getElementById("hQ"),keep=q?{v:q.value,f:document.activeElement===q,s:q.selectionStart}:null;
   main.innerHTML=html;
+  if(window.DBM)DBM.track("home",main,"b[data-n]",(e,i)=>(e.closest("[data-act]")?.dataset.act||"")+i);
   if(animated)root.classList.add("h-still");
   if(keep){const n=document.getElementById("hQ");n.value=keep.v;if(keep.f){n.focus();n.setSelectionRange(keep.s,keep.s);if(keep.v.trim())heroRes();}}
   if(!animated&&R&&voc){animated=true;countUp();}
@@ -15533,5 +15536,314 @@ console.assert(["home","faq","cat","po","ret","voc","crm"].every(k=>BY[k]&&docum
 @media (min-width:1001px){html:root:root:root:root:root #homeApp .h-page{padding-top:24px!important;padding-bottom:40px!important}}
 @media (max-width:1000px){:root{--tabs-h:0px}.content>.tabbar{display:none}}
 </style>
+<style id="dbmSkin">
+/* ===== 움직임 다듬기: designbookmark.com/motion 의 기법(Morph tooltip · Tab pill · Odometer · Stat card ·
+   Toggle switch · File drop · Copy · Checkbox)을 이 앱의 모양 그대로 옮긴 것. 모양은 앱 것, 움직임만 가져왔다. ===== */
+:root{--ease-out:cubic-bezier(.23,1,.32,1);--ease-in-out:cubic-bezier(.77,0,.175,1);--ease-drawer:cubic-bezier(.32,.72,0,1)}
+
+/* 말풍선 하나가 버튼 사이를 옮겨 다닌다: 처음엔 잠깐 기다렸다 뜨고, 이어서 옆 버튼으로 가면 바로 옮겨 간다 */
+.dbm-tip{position:fixed;left:0;top:0;z-index:2147483000;pointer-events:none;max-width:300px;padding:5px 9px;border-radius:8px;background:rgba(29,29,31,.92);color:#fff;font-size:13px;font-weight:500;line-height:1.4;white-space:pre-line;overflow-wrap:anywhere;box-shadow:0 4px 14px rgba(0,0,0,.16);opacity:0;scale:.97;transition:opacity 120ms var(--ease-out),scale 120ms var(--ease-out)}
+.dbm-tip.on{opacity:1;scale:1}
+.dbm-tip.warm{transition:opacity 120ms var(--ease-out),scale 120ms var(--ease-out),transform 150ms var(--ease-out)}
+[data-theme="dark"] .dbm-tip{background:#48484a;box-shadow:0 4px 14px rgba(0,0,0,.4),0 0 0 .5px rgba(255,255,255,.12)}
+/* 접은 메뉴의 글자 말풍선은 위 말풍선이 대신한다 */
+html.dbm-on body.side-mini:not(.side-peek) .side-link::after{display:none!important}
+
+/* 탭 강조(알약·밑줄)가 다음 탭 쪽 끝이 먼저 늘어나며 옮겨 간다 */
+.dbm-ind-host{isolation:isolate}
+.dbm-ind-pos{position:relative}
+.dbm-ind{position:absolute;z-index:-1;pointer-events:none;transition-property:left,right;transition-timing-function:var(--ease-out)}
+html:root:root:root:root:root:root .dbm-hold{background:transparent!important;box-shadow:none!important;border-bottom-color:transparent!important}
+
+/* 숫자 자리마다 굴러서 바뀐다(자리올림은 왼쪽으로 물결) */
+.dbm-odo{display:inline;white-space:nowrap}
+.dbm-col{position:relative;display:inline-block;padding:.2em 0;margin:-.2em 0;clip-path:inset(0);-webkit-mask-image:linear-gradient(transparent,#000 .2em,#000 calc(100% - .2em),transparent);mask-image:linear-gradient(transparent,#000 .2em,#000 calc(100% - .2em),transparent)}
+.dbm-col>.dbm-ph{visibility:hidden}
+.dbm-col>.dbm-st{position:absolute;left:0;right:0;top:.2em;text-align:center}
+.dbm-col>.dbm-st>span{display:block}
+
+/* 토글: 누르는 동안 손잡이가 갈 쪽으로 늘어난다 */
+.v-mask-btn .v-switch i{transition:transform 260ms var(--ease-drawer),width 160ms var(--ease-out)!important}
+.v-mask-btn:active .v-switch i{width:17px}
+.v-mask-btn.on:active .v-switch i{transform:translateX(9px)}
+
+/* 파일을 창 안으로 끌고 오면 놓을 곳이 먼저 깨어난다 */
+.v-drop,.dp-drop{transition:border-color 160ms ease,background-color 160ms ease,box-shadow 160ms ease,transform 200ms var(--ease-out)}
+html.dbm-drag .v-drop,html.dbm-drag .dp-drop{border-color:var(--brand)!important;background:var(--brand-soft)!important;box-shadow:0 0 0 3px var(--brand-soft)}
+html.dbm-drag .v-drop.on,html.dbm-drag .dp-drop.on,html.dbm-drag .v-drop:hover,html.dbm-drag .dp-drop:hover{transform:scale(1.01)}
+.dbm-gulp{animation:dbmGulp 260ms var(--ease-out)}
+@keyframes dbmGulp{40%{transform:scale(.985)}}
+
+/* 복사한 자리에 잠깐 빛이 남는다 */
+.dbm-copied{animation:dbmCopied 700ms var(--ease-out)}
+@keyframes dbmCopied{from{background-color:color-mix(in srgb,var(--brand) 16%,transparent)}}
+
+/* 체크 상자: 윈도우 기본 모양 대신, 누르면 체크가 왼쪽부터 그려진다 */
+:where(html.dbm-on) input[type=checkbox]{-webkit-appearance:none;appearance:none;flex:none;display:inline-grid;place-content:center;width:16px;height:16px;border-radius:5px;border:1.5px solid color-mix(in srgb,var(--ink,#1d1d1f) 32%,transparent);background:var(--surface,#fff);cursor:pointer;vertical-align:middle;transition:background-color 120ms ease,border-color 120ms ease}
+:where(html.dbm-on) input[type=checkbox]::before{content:"";width:10px;height:10px;background:var(--surface,#fff);-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M1.5 5.2 4 7.6 8.6 2.6' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M1.5 5.2 4 7.6 8.6 2.6' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/contain no-repeat;clip-path:inset(0 100% 0 0);transition:clip-path 160ms var(--ease-out)}
+:where(html.dbm-on) input[type=checkbox]:checked,:where(html.dbm-on) input[type=checkbox]:indeterminate{background:var(--ink,#1d1d1f);border-color:var(--ink,#1d1d1f)}
+:where(html.dbm-on) input[type=checkbox]:checked::before{clip-path:inset(0)}
+:where(html.dbm-on) input[type=checkbox]:indeterminate::before{-webkit-mask:none;mask:none;height:1.8px;border-radius:1px;clip-path:none}
+:where(html.dbm-on) input[type=checkbox]:disabled{opacity:.4;cursor:default}
+:where(html.dbm-on) input[type=checkbox]:focus-visible{outline:2px solid var(--brand,#252863);outline-offset:2px}
+@media (hover:hover) and (pointer:fine){:where(html.dbm-on) input[type=checkbox]:not(:checked):not(:disabled):hover{border-color:color-mix(in srgb,var(--ink,#1d1d1f) 60%,transparent)}}
+
+@media (prefers-reduced-motion:reduce){.dbm-tip,.dbm-tip.warm{transition:opacity 120ms linear}.dbm-copied,.dbm-gulp{animation:none}:where(html.dbm-on) input[type=checkbox]::before{transition:none}.v-mask-btn .v-switch i{transition:none!important}}
+</style>
+<script id="dbmScript">
+/* 위 스타일과 짝: 말풍선, 탭 강조 이동, 숫자 굴림, 대시보드 막대가 이어서 바뀌기, 파일 끌어오기, 복사 표시.
+   DBM.snapDash/retargetDash 는 VOC 대시보드가, DBM.track 은 홈·반품이 부른다. */
+(function(){
+"use strict";
+const reduce=matchMedia("(prefers-reduced-motion: reduce)");
+const H=document.documentElement;H.classList.add("dbm-on");
+const EASE_OUT="cubic-bezier(.23,1,.32,1)";
+
+/* ---------- 말풍선(Morph tooltip) ---------- */
+const tip=document.createElement("div");tip.className="dbm-tip";tip.setAttribute("aria-hidden","true");document.body.appendChild(tip);
+let tCur=null,tShowT=0,tColdT=0,tHideT=0,tWarm=false;
+const sideMini=()=>document.body.classList.contains("side-mini")&&!document.body.classList.contains("side-peek");
+function tipTarget(t){
+  if(!(t instanceof Element))return null;
+  if(sideMini()){const s=t.closest(".side-link[data-tip]");if(s)return s;}
+  return t.closest("[title],[data-dbm-title]");
+}
+function tipText(el){return el.dataset.dbmTitle||(el.matches(".side-link")&&sideMini()?el.dataset.tip:"")||"";}
+/* 보이는 글자와 같은 말이고 잘리지도 않았으면 띄우지 않는다(같은 말 두 번) */
+function visibleText(el){
+  let t="";const w=document.createTreeWalker(el,NodeFilter.SHOW_TEXT);
+  for(let n=w.nextNode();n;n=w.nextNode()){const p=n.parentElement;if(p&&p.getClientRects().length&&p.getBoundingClientRect().width>1&&getComputedStyle(p).visibility!=="hidden")t+=n.nodeValue;}
+  return t.replace(/\s+/g," ").trim();
+}
+function redundant(el,txt){
+  if(visibleText(el)!==txt.replace(/\s+/g," ").trim())return false;
+  return ![el,...el.querySelectorAll("*")].some(x=>x.scrollWidth>x.clientWidth+1);
+}
+function stripTitle(el){
+  if(!el.hasAttribute("title"))return;
+  el.dataset.dbmTitle=el.getAttribute("title");el.removeAttribute("title");
+  /* 아이콘만 있는 단추는 title이 이름이었으므로 읽기 프로그램용 이름을 남긴다 */
+  if(!el.hasAttribute("aria-label")&&!el.hasAttribute("aria-labelledby")&&!el.textContent.trim())el.setAttribute("aria-label",el.dataset.dbmTitle);
+}
+function restoreTitle(el){if(el&&el.dataset.dbmTitle!=null&&!el.hasAttribute("title")){el.setAttribute("title",el.dataset.dbmTitle);}if(el)delete el.dataset.dbmTitle;}
+function place(el){
+  const r=el.getBoundingClientRect(),w=tip.offsetWidth,h=tip.offsetHeight,G=8;
+  let x,y,o;
+  if(el.matches(".side-link")&&sideMini()){x=r.right+10;y=r.top+r.height/2-h/2;o="left center";}
+  else{x=r.left+r.width/2-w/2;y=r.bottom+G;o="top center";if(y+h>innerHeight-G){y=r.top-G-h;o="bottom center";}}
+  x=Math.max(G,Math.min(innerWidth-w-G,x));y=Math.max(G,y);
+  tip.style.transformOrigin=o;tip.style.transform=`translate(${Math.round(x)}px,${Math.round(y)}px)`;
+}
+function showTip(el,warm){
+  const txt=tipText(el);if(!txt){hideTip();return;}
+  tip.classList.toggle("warm",warm&&!reduce.matches);
+  tip.textContent=txt;place(el);tip.classList.add("on");tWarm=true;clearTimeout(tColdT);
+}
+function hideTip(){
+  clearTimeout(tShowT);clearTimeout(tHideT);
+  if(tip.classList.contains("on")){tip.classList.remove("on");clearTimeout(tColdT);tColdT=setTimeout(()=>{tWarm=false;},300);}
+}
+/* 바로 숨기지 않고 잠깐 기다린다: 그사이 옆 단추로 가면 말풍선이 옮겨 간다 */
+function leave(){restoreTitle(tCur);tCur=null;clearTimeout(tShowT);clearTimeout(tHideT);tHideT=setTimeout(hideTip,90);}
+document.addEventListener("pointerover",e=>{
+  if(e.pointerType==="touch")return;
+  const el=tipTarget(e.target);
+  if(el===tCur)return;
+  if(tCur&&tCur!==el)restoreTitle(tCur);
+  tCur=el;
+  if(!el){hideTip();return;}
+  stripTitle(el);
+  const txt=tipText(el);
+  if(!txt||redundant(el,txt)){hideTip();return;}
+  clearTimeout(tShowT);clearTimeout(tHideT);
+  if(tWarm&&tip.classList.contains("on"))showTip(el,true);
+  else if(tWarm)showTip(el,false);
+  else tShowT=setTimeout(()=>{if(tCur===el&&el.isConnected)showTip(el,false);},450);
+},true);
+document.addEventListener("pointerout",e=>{if(tCur&&!(e.relatedTarget instanceof Node&&tCur.contains(e.relatedTarget)))leave();},true);
+document.addEventListener("pointerdown",()=>{if(tCur)hideTip();tWarm=false;},true);
+addEventListener("scroll",()=>{if(tip.classList.contains("on"))hideTip();},true);
+addEventListener("keydown",()=>{if(tip.classList.contains("on"))hideTip();},true);
+addEventListener("blur",()=>{restoreTitle(tCur);tCur=null;hideTip();});
+
+/* ---------- 탭 강조 이동(Tab pill) ---------- */
+const GROUPS=".v-tabs,.v-seg,.v-side,.pm-seg,.view-tabs,.xt-seg";
+const isOn=el=>el.classList.contains("on")||el.getAttribute("aria-selected")==="true"||el.getAttribute("aria-pressed")==="true";
+let indAnim=null;
+function finishInd(){if(!indAnim)return;const a=indAnim;indAnim=null;clearTimeout(a.t);a.ghost.remove();a.item.classList.remove("dbm-hold");a.host.classList.remove("dbm-ind-host","dbm-ind-pos");}
+function indStyle(el){
+  const cs=getComputedStyle(el),bg=cs.backgroundColor,bw=parseFloat(cs.borderBottomWidth)||0;
+  const clear=c=>!c||c==="transparent"||/rgba\([^)]*,\s*0\)$/.test(c);
+  if(bw>=2&&clear(bg)&&!clear(cs.borderBottomColor))return {line:bw,color:cs.borderBottomColor};
+  if(clear(bg)&&cs.boxShadow==="none")return null;
+  return {bg,radius:cs.borderRadius,shadow:cs.boxShadow};
+}
+function leaks(host){for(const x of host.querySelectorAll("*")){if(getComputedStyle(x).position==="absolute"&&x.offsetParent&&!host.contains(x.offsetParent))return true;}return false;}
+document.addEventListener("click",e=>{
+  if(reduce.matches||e.detail===0)return;   /* 키보드로 고른 탭은 움직이지 않는다 */
+  const item=e.target instanceof Element&&e.target.closest("button,[role=tab]");
+  const host=item&&item.parentElement;
+  if(!host||!host.matches(GROUPS)||item.matches("[role=switch]")||isOn(item))return;
+  const old=[...host.children].find(c=>c!==item&&isOn(c)&&!c.matches("[role=switch]"));
+  if(!old)return;
+  let from=old.getBoundingClientRect();
+  if(indAnim){from=indAnim.ghost.getBoundingClientRect();finishInd();}
+  const px=e.clientX,py=e.clientY;
+  let tries=0;
+  const look=()=>{
+    /* 다시 그려졌을 수 있으므로 누른 자리에서 새 탭을 찾는다 */
+    const at=document.elementFromPoint(px,py),nw=at&&at.closest("button,[role=tab]"),nh=nw&&nw.parentElement;
+    if(!nw||!nh||!nh.matches(GROUPS)||!isOn(nw)){if(++tries<6)requestAnimationFrame(look);return;}
+    const st=indStyle(nw);if(!st)return;
+    const pos=getComputedStyle(nh).position==="static";
+    if(pos&&leaks(nh))return;
+    const to=nw.getBoundingClientRect(),hr=nh.getBoundingClientRect(),k=hr.width/(nh.offsetWidth||hr.width)||1;
+    if(Math.abs(to.top-from.top)>8||Math.abs(to.left-from.left)<1)return;
+    const cl=nh.clientLeft,ct=nh.clientTop,W=nh.clientWidth;
+    const L=r=>(r.left-hr.left)/k-cl,R=r=>W-((r.right-hr.left)/k-cl);
+    const g=document.createElement("i");g.className="dbm-ind";g.setAttribute("aria-hidden","true");
+    if(st.line){g.style.cssText=`top:${(to.bottom-hr.top)/k-ct-st.line}px;height:${st.line}px;background:${st.color};border-radius:${st.line/2}px`;}
+    else{g.style.cssText=`top:${(to.top-hr.top)/k-ct}px;height:${to.height/k}px;background:${st.bg};border-radius:${st.radius};box-shadow:${st.shadow}`;}
+    g.style.left=L(from)+"px";g.style.right=R(from)+"px";
+    nh.classList.add("dbm-ind-host");if(pos)nh.classList.add("dbm-ind-pos");
+    nh.appendChild(g);nw.classList.add("dbm-hold");
+    const right=to.left>from.left;
+    g.getBoundingClientRect();
+    /* 가는 쪽 끝이 먼저(180ms), 뒤쪽 끝이 따라온다(280ms) */
+    g.style.transitionDuration=right?"280ms,180ms":"180ms,280ms";
+    g.style.left=L(to)+"px";g.style.right=R(to)+"px";
+    indAnim={ghost:g,item:nw,host:nh,t:setTimeout(finishInd,320)};
+  };
+  setTimeout(look,0);
+},true);
+
+/* ---------- 숫자 굴림(Odometer) ---------- */
+const num=s=>Number(String(s).replace(/[^\d.-]/g,""));
+/* 한 자리가 d0에서 d1로 갈 때 지나는 숫자들(올라가면 9 다음 0, 내려가면 0 다음 9) */
+const digitSeq=(d0,d1,up)=>{const n=up?(d1-d0+10)%10:(d0-d1+10)%10,q=[];for(let i=0;i<=n;i++)q.push(up?(d0+i)%10:(d0-i+10)%10);return q;};
+/* 굴리는 중이면 화면의 글자 대신 굴러갈 목표 숫자 */
+const shown=e=>{const o=e.querySelector(".dbm-odo");return o?o.dataset.v:e.textContent.trim();};
+function rollNode(tn,from,to){
+  /* tn: 지금 to가 적힌 글자 마디. 자리마다 옛 숫자에서 새 숫자로 굴리고, 끝나면 글자 마디로 되돌린다 */
+  if(reduce.matches||!tn||tn.nodeType!==3||from===to)return;
+  const host=tn.parentElement;if(!host||!host.isConnected||!host.offsetParent)return;
+  const a=String(from),b=String(to);if(!/\d/.test(a)||!/\d/.test(b))return;
+  const up=num(b)>=num(a),n=b.length,pad=a.padStart(n," ").slice(-n);
+  const wrap=document.createElement("span");wrap.className="dbm-odo";wrap.dataset.v=b;
+  const cols=[];
+  for(let i=0;i<n;i++){
+    const c=b[i],o=pad[i];
+    if(!/\d/.test(c)||c===o&&!cols.length){wrap.append(c);continue;}
+    const seq=digitSeq(/\d/.test(o)?+o:0,+c,up),steps=seq.length-1;
+    if(!steps){wrap.append(c);continue;}
+    const col=document.createElement("span");col.className="dbm-col";
+    const ph=document.createElement("span");ph.className="dbm-ph";ph.textContent=c;
+    const st=document.createElement("span");st.className="dbm-st";st.setAttribute("aria-hidden","true");
+    (up?seq:seq.slice().reverse()).forEach(d=>{const x=document.createElement("span");x.textContent=d;st.appendChild(x);});
+    col.append(ph,st);wrap.appendChild(col);cols.push({st,steps,pos:n-1-i});
+  }
+  if(!cols.length)return;
+  tn.replaceWith(wrap);
+  let end=0;
+  cols.forEach(({st,steps,pos})=>{
+    const h=st.firstChild.offsetHeight,dist=steps*h,delay=pos*40,dur=420+Math.min(steps,6)*25;
+    end=Math.max(end,delay+dur);
+    st.animate(up?[{transform:"translateY(0)"},{transform:`translateY(${-dist}px)`}]:[{transform:`translateY(${-dist}px)`},{transform:"translateY(0)"}],{duration:dur,delay,easing:EASE_OUT,fill:"both"});
+  });
+  setTimeout(()=>{if(wrap.isConnected)wrap.replaceWith(document.createTextNode(b));},end+30);
+}
+function firstText(el){for(const c of el.childNodes)if(c.nodeType===3&&c.nodeValue.trim())return c;return null;}
+const memo=new Map();
+/* 검색·필터를 입력하는 동안 바뀌는 건수는 굴리지 않는다(자주 바뀌는 숫자는 가만히) */
+let lastInput=-1e9;addEventListener("input",e=>{if(e.target instanceof Element&&e.target.matches("textarea,select,input:not([type=checkbox]):not([type=radio])"))lastInput=performance.now();},true);
+/* 같은 자리(ns+key)의 숫자가 지난번과 다르면 굴린다. 처음 본 숫자는 기억만 한다 */
+function track(ns,scope,sel,keyOf){
+  if(!scope)return;
+  scope.querySelectorAll(sel).forEach((el,i)=>{
+    const k=ns+"|"+(keyOf?keyOf(el,i):i),old=memo.get(k),odo=el.querySelector(":scope>.dbm-odo");
+    if(odo){memo.set(k,odo.dataset.v);return;}
+    const tn=firstText(el);if(!tn)return;
+    const v=tn.nodeValue.trim();
+    memo.set(k,v);
+    if(old!=null&&old!==v&&performance.now()-lastInput>800)rollNode(tn,old,v);
+  });
+}
+
+/* ---------- VOC 대시보드: 기간을 바꾸면 처음부터 다시 자라지 않고 지금 값에서 새 값으로(Stat card) ---------- */
+const panelOf=el=>{const p=el.closest(".v-panel,.v-kpi,section");const h=p&&p.querySelector("h3");return h?h.textContent.trim():"";};
+function barKey(el){
+  const p=panelOf(el);
+  if(el.matches(".v-colm"))return p+"|c|"+((el.dataset.tip||"").split(" ")[0]||el.querySelector("span")?.textContent||"");
+  return p+"|b|"+(el.dataset.v||el.querySelector("span")?.textContent||"");
+}
+function snapDash(scope){
+  if(reduce.matches||!scope)return null;
+  const s={bars:new Map(),arcs:new Map(),nums:[]};
+  scope.querySelectorAll(".v-colm,.v-bar").forEach(el=>{const i=el.querySelector("i");if(!i)return;
+    const em=el.querySelector("em");s.bars.set(barKey(el),{h:i.offsetHeight,w:i.offsetWidth,top:el.getBoundingClientRect().top,em:em?shown(em):null});});
+  scope.querySelectorAll(".v-arc[data-arc]").forEach(a=>s.arcs.set(a.dataset.arc,{da:a.getAttribute("stroke-dasharray"),dof:a.getAttribute("stroke-dashoffset")||"0"}));
+  scope.querySelectorAll("[data-num]").forEach(e=>s.nums.push(shown(e)));
+  return s;
+}
+function retargetDash(scope,s){
+  if(!s||!scope)return;
+  let ci=0,bi=0;
+  scope.querySelectorAll(".v-colm,.v-bar").forEach(el=>{
+    const i=el.querySelector("i");if(!i)return;
+    const col=el.matches(".v-colm"),o=s.bars.get(barKey(el)),d=(col?ci++:bi++)*(col?14:24);
+    const nowSize=col?i.offsetHeight:i.offsetWidth,was=o?(col?o.h:o.w):0;
+    const f=nowSize?was/nowSize:1;
+    i.style.animation="none";i.style.transformOrigin=col?"center bottom":"left center";
+    if(Math.abs(f-1)>.01)i.animate([{transform:col?`scaleY(${f})`:`scaleX(${f})`},{transform:"none"}],{duration:520,delay:d,easing:EASE_OUT,fill:"backwards"});
+    if(o){
+      const dy=o.top-el.getBoundingClientRect().top;
+      if(Math.abs(dy)>2)el.animate([{transform:`translateY(${dy}px)`},{transform:"none"}],{duration:520,easing:EASE_OUT});
+      const em=el.querySelector("em");if(em){em.style.animation="none";const tn=firstText(em);if(tn&&o.em!=null&&o.em!==tn.nodeValue.trim())rollNode(tn,o.em,tn.nodeValue.trim());}
+    }
+  });
+  scope.querySelectorAll(".v-arc[data-arc]").forEach(a=>{
+    const o=s.arcs.get(a.dataset.arc),da=a.getAttribute("stroke-dasharray"),dof=a.getAttribute("stroke-dashoffset")||"0";
+    a.style.animation="none";
+    const from=o||{da:"0 "+(da||"0").split(/[\s,]+/).reduce((x,y)=>x+ +y,0),dof};
+    if(from.da===da&&from.dof===dof)return;
+    a.animate([{strokeDasharray:from.da,strokeDashoffset:from.dof},{strokeDasharray:da,strokeDashoffset:dof}],{duration:560,easing:EASE_OUT});
+  });
+  scope.querySelectorAll("[data-num]").forEach((e,i)=>{const tn=firstText(e),o=s.nums[i];if(tn&&o!=null&&o!==tn.nodeValue.trim())rollNode(tn,o,tn.nodeValue.trim());});
+}
+
+/* ---------- 파일 끌어오기(File drop) ---------- */
+let dragN=0;
+const hasFiles=e=>[...(e.dataTransfer&&e.dataTransfer.types||[])].includes("Files");
+addEventListener("dragenter",e=>{if(!hasFiles(e))return;dragN++;H.classList.add("dbm-drag");},true);
+addEventListener("dragleave",e=>{if(!hasFiles(e))return;dragN=Math.max(0,dragN-1);if(!dragN)H.classList.remove("dbm-drag");},true);
+addEventListener("drop",e=>{dragN=0;H.classList.remove("dbm-drag");
+  const z=e.target instanceof Element&&e.target.closest(".v-drop,.dp-drop");
+  if(z&&!reduce.matches){z.classList.remove("dbm-gulp");void z.offsetWidth;z.classList.add("dbm-gulp");setTimeout(()=>z.classList.remove("dbm-gulp"),300);}},true);
+addEventListener("dragend",()=>{dragN=0;H.classList.remove("dbm-drag");},true);
+
+/* ---------- 복사(Copy): 복사가 실제로 된 뒤, 누른 자리에 잠깐 표시 ---------- */
+let lastPress=null,lastAt=0;
+document.addEventListener("pointerdown",e=>{lastPress=e.target instanceof Element?e.target:null;lastAt=performance.now();},true);
+const cb=navigator.clipboard;
+if(cb&&cb.writeText){
+  const orig=cb.writeText.bind(cb);
+  cb.writeText=function(t){
+    const p=orig(t),el=performance.now()-lastAt<1500&&lastPress;
+    if(el&&!reduce.matches)p.then(()=>setTimeout(()=>{
+      const tg=el.closest("button,[data-act],[data-copy],td,a")||el;
+      if(!tg.isConnected||tg.classList.contains("done"))return;
+      tg.classList.remove("dbm-copied");void tg.offsetWidth;tg.classList.add("dbm-copied");
+      setTimeout(()=>tg.classList.remove("dbm-copied"),760);
+    },0),()=>{});
+    return p;
+  };
+}
+
+window.DBM={track,snapDash,retargetDash,rollNode};
+
+/* 자체 점검 */
+console.assert(digitSeq(8,2,true).join()==="8,9,0,1,2"&&digitSeq(1,9,false).join()==="1,0,9"&&digitSeq(4,4,true).join()==="4","DBM: 자리 굴림 순서가 틀림");
+})();
+</script>
 </body>
 </html>
