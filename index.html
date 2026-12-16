@@ -15031,6 +15031,7 @@ html:root:root:root #homeApp .dp-legend i.c{background:var(--c1)!important}
      sales/tx/{pg|bank|term}/{키} = {d:날짜, a:금액}   카드(이노페이)·입금·카드(단말기, 2025-08까지) — 엑셀 통합매출_PQ와 같이 결제일·결제액만
      sales/ship/{키} = {d, g:주문구분, p:상품명, q:단품수량}  출고량
      ops/day/{날짜} = {t:상담유형, q:문의유형, c:대표채널, p:상품명}  상담내역(엑셀 통합_PQ와 같은 규칙)
+     ops/web/{날짜} = ops/day와 같은 모양  채널 문의 기록 시트(붙여넣기). 불러올 때 ops/day에 더한다
      ops/call/{날짜} = {n:콜수, s:통화초, ag:{상담원:[콜수,초]}}  통화내역(통화시간 0초·시작시간 없음은 뺌)
    올리기: 파일(카드 마감 .xls·상담내역 .zip/.xlsx·통화내역 .xlsx·출고량)과 붙여넣기(입금)를 머리글로 알아본다.
    카드·입금·출고는 줄마다 키를 만들어 같은 줄을 다시 올려도 겹치지 않고, 상담·통화는 올린 날짜를 통째로 바꾼다. */
@@ -15118,6 +15119,15 @@ function detect(rows){
     for(const r of rows.slice(f.i+1)){const d=dt(r[c("상담시간")]);if(!d)continue;out.push({d,t:String(r[c("유형")]||"").trim(),q:String(r[c("문의유형")]||"").trim(),ch:String(r[c("채널명")]||"").trim(),p:String(r[c("상품명")]||"").trim()});if(H(r[c("문의유형")])==="반품문의")ret.push(r);}
     return {type:"crm",label:"상담내역",rows:out,ret};
   }
+  /* 채널 문의 기록 시트(붙여넣기): '날짜 | 문의유형 | 채널명 | 주문번호 | 상품명 | 문의내용 | 답변내용 …' 순서. 머리글 줄이 섞여 있으면 건너뛴다.
+     상담내역(ops/day)과 따로 ops/web에 날짜별로 두고 운영통계에서 더한다(서로 덮어쓰지 않게). */
+  const webLike=r=>r.length>=5&&toISO(r[0])&&/문의$/.test(String(r[1]).trim())&&String(r[2]).trim();
+  const webBody=rows.filter(r=>r.some(x=>String(x).trim())&&H(r[0])!=="날짜");
+  if(webBody.length&&webBody.filter(webLike).length>=webBody.length*.6){
+    const out=[];
+    for(const r of webBody){if(!webLike(r))continue;out.push({d:toISO(r[0]),t:"채널상담",q:String(r[1]).trim(),ch:String(r[2]).trim(),p:String(r[4]||"").trim()});}
+    return {type:"web",label:"채널 문의(시트)",rows:out,miss:webBody.length-out.length};
+  }
   if((f=findHead(rows,["통화시작시간","통화시간","상담원"]))){
     const c=f.col,out=[];let skip=0;
     for(const r of rows.slice(f.i+1)){
@@ -15163,6 +15173,8 @@ function crmDays(rows){
   }
   return days;
 }
+console.assert((()=>{const r=detect(pasteRows('2026.12.09\t반품문의\t지마켓\t4524905809\t두뇌엔 닥터PS 맥스\t"1) 문의\n2줄"\t"답변\n\n감사"\n2026.12.14\t상품문의\tSSG\t\t두뇌엔 닥터PS 70\t유통기한?\t'));
+  const g=r&&crmDays(r.rows);return r.type==="web"&&r.rows.length===2&&g["2026-12-09"].q["반품"]===1&&g["2026-12-14"].t["채널상담(본사)"]===1&&g["2026-12-14"].p["두뇌엔 닥터PS 70"]===1;})(),"채널 문의 시트 붙여넣기 자가 점검");
 function callDays(rows){const days={};for(const r of rows){const g=days[r.d]||(days[r.d]={n:0,s:0,ag:{}});g.n++;g.s+=r.s;const a=g.ag[r.ag]||(g.ag[r.ag]=[0,0]);a[0]++;a[1]+=r.s;}return days;}
 /* Firebase 키에 못 쓰는 글자(. # $ / [ ]) 바꾸기 */
 const fk=s=>String(s).replace(/[.#$/\[\]\x00-\x1f\x7f]/g,"_");
@@ -15186,7 +15198,9 @@ async function load(force){
     const day={};
     for(const src of ["pg","bank","term"])for(const x of Object.values((sv.tx||{})[src]||{})){if(!x||!x.d)continue;const g=day[x.d]||(day[x.d]={pg:0,bank:0,term:0,n:0});g[src]+=+x.a||0;g.n++;}
     S={day,ship:Object.values(sv.ship||{}).filter(x=>x&&x.d)};
-    O={day:ov.day||{},call:ov.call||{}};
+    /* 상담내역(day)과 채널 문의 시트(web)를 날짜별로 더한다 */
+    const opsDay={...(ov.day||{})};for(const[d,g]of Object.entries(ov.web||{})){const a=opsDay[d]||{};const m={};for(const k of ["t","q","c","p"]){m[k]={...(a[k]||{})};for(const[n,v]of Object.entries((g&&g[k])||{}))m[k][n]=(m[k][n]||0)+(+v||0);}opsDay[d]=m;}
+    O={day:opsDay,call:ov.call||{}};
     watchMeta();
   })();
   try{await loading;}finally{loading=null;}
@@ -15426,9 +15440,9 @@ function openUpload(){
   closeUpload();found=[];
   const w=document.createElement("div");w.className="ui-dlg-wrap dp-modal";w.id="dpUp";
   w.innerHTML=`<div class="ui-dlg dp-up" role="dialog" aria-modal="true" aria-label="자료 올리기"><h2 class="ui-dlg-t">자료 올리기</h2>
-    <p class="ui-dlg-d">받은 파일을 그대로 끌어다 놓거나 고르세요. 카드 마감(.xls), 상담내역 마감(.zip), 통화 마감(.xlsx), 출고량을 알아서 구분합니다. 입금 내역과 출고량은 아래 칸에 복사해 붙여넣어도 됩니다.</p>
+    <p class="ui-dlg-d">받은 파일을 그대로 끌어다 놓거나 고르세요. 카드 마감(.xls), 상담내역 마감(.zip), 통화 마감(.xlsx), 출고량을 알아서 구분합니다. 입금 내역·출고량·채널 문의 기록 시트는 아래 칸에 복사해 붙여넣어도 됩니다.</p>
     <label class="dp-drop"><input type="file" multiple accept=".xls,.xlsx,.zip,.csv" hidden><b>파일을 여기에 놓거나 눌러서 고르기</b><span>여러 개를 한 번에 올려도 됩니다</span></label>
-    <textarea class="ui-dlg-in dp-paste" placeholder="입금 내역·출고량 붙여넣기 (엑셀에서 줄을 복사해 Ctrl+V)"></textarea>
+    <textarea class="ui-dlg-in dp-paste" placeholder="입금 내역·출고량·채널 문의 시트 붙여넣기 (엑셀에서 줄을 복사해 Ctrl+V)"></textarea>
     <div class="dp-found" aria-live="polite"></div>
     <div class="ui-dlg-b"><button type="button" data-u="close">닫기</button><button type="button" class="ui-dlg-ok" data-u="save" disabled>저장</button></div></div>`;
   document.body.appendChild(w);
@@ -15456,7 +15470,7 @@ function rangeOf(rows){const ds=rows.map(r=>r.d).sort();return ds.length?(ds[0]=
 function showFound(){
   const box=document.querySelector("#dpUp .dp-found");if(!box)return;
   box.innerHTML=found.map(f=>f.bad?`<div class="dp-f bad"><b>${esc(f.name)}</b><span>${esc(f.err||"어떤 자료인지 알아보지 못했습니다. 받은 파일 그대로인지 확인해 주세요.")}</span></div>`
-    :`<div class="dp-f"><b>${esc(f.label)}</b><span>${esc(f.name)} · ${num(f.rows.length)}건 · ${rangeOf(f.rows)}${f.type==="pg"||f.type==="bank"?" · 합계 "+won(f.rows.reduce((a,r)=>a+r.a,0)):""}${f.type==="call"&&f.skip?` · 연결 안 된 통화 ${num(f.skip)}건 제외`:""}${f.nd?` · 날짜를 읽지 못한 ${num(f.nd)}줄 제외(날짜 칸 서식을 확인해 주세요)`:""}${f.type==="crm"&&f.ret&&f.ret.length>1&&window.returnsConsultOk&&!window.returnsConsultOk(f.ret)?` · 번호·고객명·주문번호 열이 없어 반품문의 ${num(f.ret.length-1)}건은 반품 관리 상담이력에 넣지 못합니다(운영통계는 저장됩니다)`:""}${f.type==="crm"&&f.ret&&f.ret.length>1&&!(window.returnsConsultOk&&!window.returnsConsultOk(f.ret))?` · 반품문의 ${num(f.ret.length-1)}건은 반품 관리 상담이력에도 넣음`:""}${f.type==="bank"&&f.other?` · 전화주문 아닌 ${num(f.other)}건 제외`:""}${f.type==="ship"&&f.other?` · 일반주문 아닌 ${num(f.other)}건 제외`:""}${f.type==="bank"&&f.skip?` · 입금날짜 없는 ${num(f.skip)}건 제외`:""}${f.type==="crm"||f.type==="call"?" · 이 날짜들은 새 자료로 바뀝니다":f.type==="bank"?" · 이 날짜들의 입금은 새 자료로 바뀝니다(여기 없는 같은 날 입금은 지워짐)":""}</span></div>`).join("");
+    :`<div class="dp-f"><b>${esc(f.label)}</b><span>${esc(f.name)} · ${num(f.rows.length)}건 · ${rangeOf(f.rows)}${f.type==="pg"||f.type==="bank"?" · 합계 "+won(f.rows.reduce((a,r)=>a+r.a,0)):""}${f.type==="call"&&f.skip?` · 연결 안 된 통화 ${num(f.skip)}건 제외`:""}${f.nd?` · 날짜를 읽지 못한 ${num(f.nd)}줄 제외(날짜 칸 서식을 확인해 주세요)`:""}${f.type==="crm"&&f.ret&&f.ret.length>1&&window.returnsConsultOk&&!window.returnsConsultOk(f.ret)?` · 번호·고객명·주문번호 열이 없어 반품문의 ${num(f.ret.length-1)}건은 반품 관리 상담이력에 넣지 못합니다(운영통계는 저장됩니다)`:""}${f.type==="crm"&&f.ret&&f.ret.length>1&&!(window.returnsConsultOk&&!window.returnsConsultOk(f.ret))?` · 반품문의 ${num(f.ret.length-1)}건은 반품 관리 상담이력에도 넣음`:""}${f.type==="bank"&&f.other?` · 전화주문 아닌 ${num(f.other)}건 제외`:""}${f.type==="ship"&&f.other?` · 일반주문 아닌 ${num(f.other)}건 제외`:""}${f.type==="bank"&&f.skip?` · 입금날짜 없는 ${num(f.skip)}건 제외`:""}${f.type==="web"&&f.miss?` · 날짜·문의유형·채널명을 읽지 못한 ${num(f.miss)}줄 제외`:""}${f.type==="crm"||f.type==="call"||f.type==="web"?" · 이 날짜들은 새 자료로 바뀝니다":f.type==="bank"?" · 이 날짜들의 입금은 새 자료로 바뀝니다(여기 없는 같은 날 입금은 지워짐)":""}</span></div>`).join("");
   const ok=document.querySelector("#dpUp [data-u=save]");if(ok)ok.disabled=!found.some(f=>!f.bad&&f.rows.length);
 }
 /* 한 번에 올린 파일 중 같은 종류(상담·통화·입금)가 같은 날을 함께 담고 있으면 하나로 합친다(뒤 파일이 앞 파일의 그날을 통째로 덮지 않게).
@@ -15465,7 +15479,7 @@ function mergeFound(list){
   const out=[],by={};
   for(const f of list){
     if(f.bad||!f.rows.length)continue;
-    if(!["crm","call","bank"].includes(f.type)){out.push(f);continue;}
+    if(!["crm","web","call","bank"].includes(f.type)){out.push(f);continue;}
     (by[f.type]||(by[f.type]=[])).push(f);
   }
   for(const [type,fs] of Object.entries(by)){
@@ -15487,7 +15501,7 @@ async function save(){
     /* 상담·통화·입금은 파일에 든 날짜를 통째로 바꾼다. 하루치 일부만 담긴 파일이면 그날 건수가 줄어드니, 줄어드는 날이 있으면 먼저 묻는다. */
     const fewer=[];
     for(const f of files){if(f.bad||!f.rows.length)continue;
-      const path=f.type==="crm"?"ops/day":f.type==="call"?"ops/call":f.type==="bank"?"sales/tx/bank":"";if(!path)continue;
+      const path=f.type==="crm"?"ops/day":f.type==="web"?"ops/web":f.type==="call"?"ops/call":f.type==="bank"?"sales/tx/bank":"";if(!path)continue;
       const old=(await api().get(ref(path))).val()||{},was={},now={};
       for(const r of f.rows)now[r.d]=(now[r.d]||0)+1;
       if(f.type==="bank"){for(const x of Object.values(old))if(x&&now[x.d])was[x.d]=(was[x.d]||0)+1;}
@@ -15501,7 +15515,7 @@ async function save(){
         for(const[k,x]of Object.entries(old))if(x&&ds.has(x.d)&&!nk.has(k))up["sales/tx/bank/"+k]=null;}
       if(f.type==="pg"||f.type==="bank")for(const r of f.rows){if(r.ok)up["sales/tx/"+f.type+"/"+r.ok]=null;up["sales/tx/"+f.type+"/"+r.k]={d:r.d,a:r.a};}
       else if(f.type==="ship")for(const r of f.rows){up["sales/ship/"+r.ok]=null;up["sales/ship/"+r.k]={d:r.d,g:r.g,p:r.p,q:r.q};}
-      else if(f.type==="crm")for(const[d,g]of Object.entries(crmDays(f.rows)))up["ops/day/"+d]={t:fkObj(g.t),q:fkObj(g.q),c:fkObj(g.c),p:fkObj(g.p)};
+      else if(f.type==="crm"||f.type==="web")for(const[d,g]of Object.entries(crmDays(f.rows)))up[(f.type==="web"?"ops/web/":"ops/day/")+d]={t:fkObj(g.t),q:fkObj(g.q),c:fkObj(g.c),p:fkObj(g.p)};
       else if(f.type==="call")for(const[d,g]of Object.entries(callDays(f.rows)))up["ops/call/"+d]={n:g.n,s:g.s,ag:fkObj(g.ag)};
       done.push(f.label+" "+num(f.rows.length)+"건");
     }
