@@ -2926,7 +2926,6 @@ body{color:var(--ink);letter-spacing:-.011em}
 /* 평소(연결됨)에는 초록 점을 숨기고, 연결이 끊겼을 때만 보인다 */
 #cloudStatus.live{display:none}
 .home-tip .ic-svg{color:var(--muted)}
-#homeApp .dp-dots{display:none!important}
 /* VOC·반품 제목 줄: 파란 버튼 하나만 채우고 나머지는 글자 버튼 */
 #vocApp .v-title-row .v-btn:not(.primary),#retApp .v-title-row .v-btn:not(.primary){background:transparent;box-shadow:none}
 #vocApp .v-title-row .v-btn:not(.primary):hover,#retApp .v-title-row .v-btn:not(.primary):hover{background:var(--fill-2)}
@@ -3015,8 +3014,6 @@ body{background:linear-gradient(180deg,#f2f2f5 0%,#e6e6ea 100%) fixed}
   html:root :is(#retApp,#crmApp) .v-title,html:root .topbar .meta-title{font-size:28px!important}
   html:root #crmApp .v-page:not(.v-detail){padding-top:27px!important}
   html:root #homeApp .dp-head{margin-top:0}
-  html:root #homeApp .dp-nav{top:76px}
-  html:root #homeApp .dp-tools{margin-right:172px}
 }
 
 /* ===== 제품정보 첫 화면 = 카테고리 카드 ===== */
@@ -14551,6 +14548,7 @@ function start(){
   F.unsubs.push(()=>{if(unV)unV();unV=null;voc=null;draw();});
 }
 window.homeCloudStart=start;
+window.homeDraw=()=>draw();
 
 /* ---------- 그리기 ---------- */
 function draw(){
@@ -14573,6 +14571,7 @@ function draw(){
     <h1 class="h-hello">${name?`${esc(name)}님, `:""}오늘도 좋은 하루예요</h1>
     <div class="h-sbox"><form class="h-search" id="hSearch" role="search">${ic("search")}<input id="hQ" type="search" placeholder="FAQ·반품·VOC 통합 검색 — 고객명, 주문번호, 키워드" aria-label="통합 검색" autocomplete="off"><span class="h-kbd"><kbd>Ctrl</kbd><kbd>F</kbd></span><button type="submit" class="v-btn primary">검색</button></form><div class="cp-res h-res" id="hRes" hidden></div></div>
   </section>
+  ${window.homeDashSum?window.homeDashSum():""}
   <section class="h-bento" aria-label="오늘 할 일">
     ${todoTile}
     ${tile("h-big"+(R&&R.mAged?" h-hot":""),"ret",`<span>이번 달 반품 미처리</span><b data-n="${R?R.mTodo:""}">${num(R&&R.mTodo)}<small>건</small>${R?`<em class="h-all">전체 미처리 ${num(R.todo)}건</em>`:""}</b>
@@ -14793,14 +14792,19 @@ if(fb())start();
 /* ===== 홈 2·3쪽(전화주문 매출·CS 운영통계): 홈 타일과 같은 흰 면·숫자 모양 ===== */
 .content>#homeApp{position:relative}
 #homeApp[data-page="1"] #hMain,#homeApp[data-page="2"] #hMain,#homeApp:not([data-page="1"]) #dSales,#homeApp:not([data-page="2"]) #dOps{display:none}
-#homeApp .dp-nav{position:absolute;top:36px;right:max(48px,calc((100% - 1240px)/2 + 48px));z-index:5;display:flex;align-items:center;gap:4px;padding:3px;border-radius:999px;background:var(--surface);box-shadow:var(--hair),0 2px 8px rgba(0,0,0,.05)}
-#homeApp .dp-arrow{display:grid;place-items:center;width:30px;height:30px;padding:0;border:0;border-radius:50%;background:transparent;color:var(--ink-2);cursor:pointer}
-#homeApp .dp-arrow:hover{background:var(--fill-2);color:var(--ink)}
-#homeApp .dp-arrow svg{width:16px;height:16px}
-#homeApp .dp-name{min-width:86px;text-align:center;font-size:13px;font-weight:600;color:var(--ink)}
-#homeApp .dp-dots{display:flex;gap:5px;padding:0 4px}
-#homeApp .dp-dots button{width:6px;height:6px;padding:0;border:0;border-radius:50%;background:var(--line-hover);cursor:pointer}
-#homeApp .dp-dots button[aria-current="true"]{background:var(--brand);width:16px;border-radius:3px}
+#homeApp .dp-nav{display:flex;justify-content:center;padding:20px 16px 0}
+#homeApp .dp-nav .v-tabs{margin:0}
+#homeApp .dp-nav .v-tab{padding:0 16px}
+#homeApp .dp-page .dp-wrap{padding-top:24px}
+#homeApp .dp-sums{display:flex;flex-direction:column;margin:-8px 0 18px;padding:4px;border-radius:16px;background:var(--surface);box-shadow:var(--hair)}
+#homeApp .dp-sum{display:flex;align-items:center;gap:12px;width:100%;padding:11px 14px;border:0;border-radius:12px;background:transparent;text-align:left;font:inherit;font-size:15px;color:var(--ink);cursor:pointer}
+#homeApp .dp-sum+.dp-sum{box-shadow:inset 0 1px 0 var(--line)}
+#homeApp .dp-sum:hover{background:var(--fill-2)}
+#homeApp .dp-sum .k{min-width:104px;font-size:13px;color:var(--muted)}
+#homeApp .dp-sum b{font-weight:600;font-variant-numeric:tabular-nums}
+#homeApp .dp-sum em{font-style:normal;font-size:13px;color:var(--muted)}
+#homeApp .dp-sum em.up{color:#1f8a4c}#homeApp .dp-sum em.down{color:#d9443c}
+#homeApp .dp-sum svg{width:16px;height:16px;margin-left:auto;color:var(--muted)}
 #homeApp .dp-wrap{max-width:1240px;margin:0 auto;padding:44px 48px 64px}
 #homeApp .dp-head{display:flex;align-items:flex-end;justify-content:space-between;gap:16px}
 #homeApp .dp-head h1{margin:0;font-size:28px;font-weight:700;letter-spacing:-.025em;color:var(--ink)}
@@ -14901,7 +14905,6 @@ if(fb())start();
 @media (max-width:560px){#homeApp .dp-strip{grid-template-columns:minmax(0,1fr)}#homeApp .dp-cell+.dp-cell{box-shadow:inset 0 1px 0 var(--line)}}
 @media (max-width:1000px){
   #homeApp .dp-wrap{padding:28px 16px 48px}
-  #homeApp .dp-nav{position:static;margin:16px 16px 0;justify-content:space-between}
   #homeApp .dp-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
   #homeApp .dp-head{flex-direction:column;align-items:flex-start;margin-top:8px}
 }
@@ -15068,7 +15071,7 @@ let unMeta=null;
 function watchMeta(){
   if(unMeta||typeof api().onValue!=="function")return;
   let first=true;
-  const off=api().onValue(ref("meta/updatedAt"),()=>{if(first){first=false;return;}if(busy||!S)return;load(true).then(()=>{if(shown()&&page)render();},e=>console.error(e));});
+  const off=api().onValue(ref("meta/updatedAt"),()=>{if(first){first=false;return;}if(busy||!S)return;load(true).then(()=>{if(shown()&&page)render();else if(window.homeDraw)window.homeDraw();},e=>console.error(e));});
   unMeta=()=>{off();unMeta=null;};
   FBX.unsubs.push(()=>{if(unMeta)unMeta();});
 }
@@ -15076,22 +15079,22 @@ const sumSales=(a,b)=>{let t=0;for(const[d,g]of Object.entries(S.day))if(d>=a&&d
 const lastDate=o=>Object.keys(o).sort().pop()||"";
 
 /* ---------- 화면 넘기기 ---------- */
-const PAGES=["CS 홈","전화주문 매출","CS 운영통계"];
+const PAGES=["홈","전화주문 매출","CS 운영통계"];
 let page=0;try{page=Math.min(2,Math.max(0,+localStorage.getItem("wbcs.homePage")||0));}catch(e){}
 const nav=document.createElement("div");nav.className="dp-nav";
 const chev=d=>`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d?"m9 6 6 6-6 6":"m15 6-6 6 6 6"}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
-nav.innerHTML=`<button type="button" class="dp-arrow" data-dp="-1" aria-label="이전 화면">${chev(0)}</button><span class="dp-name"></span><span class="dp-dots">${PAGES.map((p,i)=>`<button type="button" data-go="${i}" aria-label="${p}"></button>`).join("")}</span><button type="button" class="dp-arrow" data-dp="1" aria-label="다음 화면">${chev(1)}</button>`;
+nav.innerHTML=`<div class="v-tabs" role="tablist" aria-label="홈 화면">${PAGES.map((p,i)=>`<button type="button" class="v-tab" role="tab" data-go="${i}">${p}</button>`).join("")}</div>`;
 const pS=document.createElement("div"),pO=document.createElement("div");pS.className=pO.className="v-main dp-page";pS.id="dSales";pO.id="dOps";
 root.prepend(nav);root.append(pS,pO);
 function go(i){
   page=(i+3)%3;root.dataset.page=page;try{localStorage.setItem("wbcs.homePage",page);}catch(e){}
-  nav.querySelector(".dp-name").textContent=PAGES[page];
-  nav.querySelectorAll("[data-go]").forEach((b,k)=>b.setAttribute("aria-current",k===page?"true":"false"));
-  if(page&&shown())render();
+  nav.querySelectorAll("[data-go]").forEach((b,k)=>{b.classList.toggle("on",k===page);b.setAttribute("aria-selected",k===page);});
+  if(page&&shown())render();else if(!page)homeSum();
 }
 /* 넘길 때 옆으로 밀려나는 화면 전환(움직임 규칙의 window.__vt). 없으면 바로 바뀐다. */
 const goT=(i,dir)=>{const to=(i+3)%3;if(to===page)return;if(window.__vt&&shown())window.__vt(()=>go(i),dir||(to>page?"vt-next":"vt-prev"));else go(i);};
-nav.addEventListener("click",e=>{const a=e.target.closest("[data-dp]"),b=e.target.closest("[data-go]");if(a)goT(page+ +a.dataset.dp,+a.dataset.dp>0?"vt-next":"vt-prev");else if(b)goT(+b.dataset.go);});
+nav.addEventListener("click",e=>{const b=e.target.closest("[data-go]");if(b)goT(+b.dataset.go);});
+hMain.addEventListener("click",e=>{const b=e.target.closest("[data-dgo]");if(b)goT(+b.dataset.dgo,"vt-next");});
 /* 홈 스크립트가 창(capture)에서 키를 막으므로 같은 단계에서 받는다 */
 addEventListener("keydown",e=>{
   if(!root.classList.contains("on")||e.altKey||e.ctrlKey||e.metaKey||(e.key!=="ArrowLeft"&&e.key!=="ArrowRight"))return;
@@ -15131,7 +15134,7 @@ function paint(el,html){
   });
   if(window.DBM)el.querySelectorAll(".dp-cell>b").forEach((b,j)=>{const x=txt1(b);if(!x)return;const v=x.nodeValue.trim(),o=first?v.replace(/\d/g,"0"):olds[j];if(o!=null&&o!==v)DBM.rollNode(x,o,v);});
 }
-new MutationObserver(()=>{if(shown()&&page)render();}).observe(root,{attributes:true,attributeFilter:["class"]});
+new MutationObserver(()=>{if(shown()&&page)render();else homeSum();}).observe(root,{attributes:true,attributeFilter:["class"]});
 
 /* ---------- 공통 조각 ---------- */
 const bars=(items,total,max,cls="")=>`<div class="dp-rows ${cls}">${items.map(([k,v])=>`<div class="dp-row${max&&v===max?" max":""}"><span class="dp-k" title="${esc(k)}">${esc(k)}</span><span class="dp-track"><i style="width:${max&&v>0?Math.max(2,v/max*100):0}%"></i></span><b>${num(v)}</b><em>${total?Math.round(v/total*1000)/10+"%":""}</em></div>`).join("")||'<div class="dp-none">자료가 없습니다</div>'}</div>`;
@@ -15164,6 +15167,19 @@ const sameSpan=(base,L,sum)=>{const cb=base<L?base:L,ws=monday(base),ms1=mStart(
   return {cb,ws,ms1,wOk,mOk,pmE,W1:wOk?sum(ws,cb):0,W0:wOk?sum(addD(ws,-7),addD(cb,-7)):0,M1:mOk?sum(ms1,cb):0,M0:mOk?sum(pmE.slice(0,8)+"01",pmE):0};};
 const NA={big:"–",unit:"",cls:""};
 
+/* ---------- 홈 첫 화면 위 요약 두 줄(누르면 그 화면으로) ---------- */
+window.homeDashSum=()=>{
+  if(!S||!O)return "";
+  const row=(i,k,v,c)=>`<button type="button" class="dp-sum" data-dgo="${i}"><span class="k">${k}</span><b>${v}</b>${c}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>`;
+  const vs=(x,w)=>x.unit?`<em class="${x.cls}">${w} ${x.big}${x.unit}</em>`:"";
+  const out=[];
+  if(lastDate(S.day)){const P=period({m:"w",d:null},S.day),C=sameSpan(P.base,P.base,sumSales);
+    out.push(row(1,"전화주문 매출",`${+P.W.ym.slice(5)}월 ${WN[P.W.n-1]} 주 ${man(sumSales(P.a,P.e))}원`,vs(C.wOk?cmp(C.W1,C.W0,1):NA,"지난주보다")));}
+  if(lastDate(O.day)){const P=period({m:"m",d:null},O.day),C=sameSpan(P.base,P.base,(x,y)=>opsRange(x,y).total);
+    out.push(row(2,"CS 운영통계",`${Number(P.base.slice(5,7))}월 상담 ${num(opsRange(P.a,P.e).total)}건`,vs(C.mOk?cmp(C.M1,C.M0):NA,"지난달보다")));}
+  return out.length?`<div class="dp-sums">${out.join("")}</div>`:"";
+};
+function homeSum(){if(!shown()||page)return;load().then(()=>{if(window.homeDraw)window.homeDraw();},e=>console.error(e));}
 /* ---------- 전화주문 매출 ---------- */
 function renderSales(){
   const P=period(DS[1],S.day),{base,a,e}=P,L=lastDate(S.day)||base;
@@ -15341,7 +15357,7 @@ async function save(){
   finally{busy=false;}
 }
 /* 로그아웃하면 불러온 자료를 비운다 */
-new MutationObserver(()=>{if(document.body.classList.contains("auth-locked")){S=O=null;if(unMeta)unMeta();}else if(shown()&&page)render();}).observe(document.body,{attributes:true,attributeFilter:["class"]});
+new MutationObserver(()=>{if(document.body.classList.contains("auth-locked")){S=O=null;if(unMeta)unMeta();}else if(shown()&&page)render();else homeSum();}).observe(document.body,{attributes:true,attributeFilter:["class"]});
 go(page);
 })();
 </script>
@@ -15432,7 +15448,6 @@ cats.addEventListener("click",e=>{if(matchMedia("(max-width:1000px)").matches&&e
 .v-btn:not(:disabled):active,.tk-btn:not(:disabled):active,.ui-dlg-b button:not(:disabled):active,.v-nav:active,.v-filter:active,.side-fold:active,.side-tools button:active,#homeApp .dp-arrow:active,#homeApp .dp-step button:active,.act:active,.key:active,.side-link:active,.chip:active,.v-tab:active,.q:active,.hcat:active,#homeApp .h-list>button:active{transform:scale(.97)!important;transition-duration:.06s!important}
 .faq:active,.manual-card:active,#homeApp .h-tile:active{transform:scale(.99)!important;transition-duration:.06s!important}
 .auth-gate .auth-login:not(:disabled):active{transform:scale(.92)!important}
-#homeApp .dp-dots button{transition:width .26s var(--m-out),background-color .2s ease-out!important}
 
 /* 키프레임은 transform 대신 translate·scale만 움직인다: 가운데 맞춤(translate(-50%))을 쓰는 창이 제자리를 지킨다 */
 /* 3) 작은 창(펼침 메뉴·자동완성·명령창): 위에서 살짝 내려오며 나타남 */
