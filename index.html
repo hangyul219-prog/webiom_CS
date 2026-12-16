@@ -14800,6 +14800,7 @@ if(fb())start();
 #homeApp .dp-sum{display:flex;align-items:center;gap:12px;width:100%;padding:11px 14px;border:0;border-radius:12px;background:transparent;text-align:left;font:inherit;font-size:15px;color:var(--ink);cursor:pointer}
 #homeApp .dp-sum+.dp-sum{box-shadow:inset 0 1px 0 var(--line)}
 #homeApp .dp-sum:hover{background:var(--fill-2)}
+#homeApp .dp-wait .dp-sum{cursor:default}#homeApp .dp-wait .dp-sum:hover{background:transparent}
 #homeApp .dp-sum .k{min-width:104px;font-size:13px;color:var(--muted)}
 #homeApp .dp-sum b{font-weight:600;font-variant-numeric:tabular-nums}
 #homeApp .dp-sum em{font-style:normal;font-size:13px;color:var(--muted)}
@@ -15071,7 +15072,7 @@ let unMeta=null;
 function watchMeta(){
   if(unMeta||typeof api().onValue!=="function")return;
   let first=true;
-  const off=api().onValue(ref("meta/updatedAt"),()=>{if(first){first=false;return;}if(busy||!S)return;load(true).then(()=>{if(shown()&&page)render();else if(window.homeDraw)window.homeDraw();},e=>console.error(e));});
+  const off=api().onValue(ref("meta/updatedAt"),()=>{if(first){first=false;return;}if(busy||!S)return;load(true).then(()=>{if(shown()&&page)render();else homeSum();},e=>console.error(e));});
   unMeta=()=>{off();unMeta=null;};
   FBX.unsubs.push(()=>{if(unMeta)unMeta();});
 }
@@ -15168,8 +15169,10 @@ const sameSpan=(base,L,sum)=>{const cb=base<L?base:L,ws=monday(base),ms1=mStart(
 const NA={big:"–",unit:"",cls:""};
 
 /* ---------- 홈 첫 화면 위 요약 두 줄(누르면 그 화면으로) ---------- */
-window.homeDashSum=()=>{
-  if(!S||!O)return "";
+let sumLast=null;
+window.homeDashSum=()=>(sumLast=sumHTML());
+function sumHTML(){
+  if(!S||!O)return `<div class="dp-sums dp-wait"><div class="dp-sum"><span class="k">전화주문 매출</span><b>&nbsp;</b><em>불러오는 중…</em></div><div class="dp-sum"><span class="k">CS 운영통계</span><b>&nbsp;</b><em>불러오는 중…</em></div></div>`;
   const row=(i,k,v,c)=>`<button type="button" class="dp-sum" data-dgo="${i}"><span class="k">${k}</span><b>${v}</b>${c}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>`;
   const vs=(x,w)=>x.unit?`<em class="${x.cls}">${w} ${x.big}${x.unit}</em>`:"";
   const out=[];
@@ -15178,8 +15181,9 @@ window.homeDashSum=()=>{
   if(lastDate(O.day)){const P=period({m:"m",d:null},O.day),C=sameSpan(P.base,P.base,(x,y)=>opsRange(x,y).total);
     out.push(row(2,"CS 운영통계",`${Number(P.base.slice(5,7))}월 상담 ${num(opsRange(P.a,P.e).total)}건`,vs(C.mOk?cmp(C.M1,C.M0):NA,"지난달보다")));}
   return out.length?`<div class="dp-sums">${out.join("")}</div>`:"";
-};
-function homeSum(){if(!shown()||page)return;load().then(()=>{if(window.homeDraw)window.homeDraw();},e=>console.error(e));}
+}
+/* 요약이 달라졌을 때만 홈을 다시 그린다. 홈은 그릴 때마다 #homeApp 클래스를 건드려(h-still) 아래 감시가 다시 불리므로, 비교 없이 그리면 끝없이 다시 그린다. */
+function homeSum(){if(!shown()||page)return;load().then(()=>{if(sumHTML()!==sumLast&&window.homeDraw)window.homeDraw();},e=>console.error(e));}
 /* ---------- 전화주문 매출 ---------- */
 function renderSales(){
   const P=period(DS[1],S.day),{base,a,e}=P,L=lastDate(S.day)||base;
@@ -15473,6 +15477,7 @@ cats.addEventListener("click",e=>{if(matchMedia("(max-width:1000px)").matches&&e
 
 /* 5) 화면 들어올 때: 줄줄이 튀어나오지 않고 한 번에 살짝 */
 .cat-block.open .faq,.v-enter>*,.v-enter .v-card,#homeApp .h-tile,.sheet-row,.wave{animation:mFade .2s ease-out both!important;animation-delay:0s!important}
+#homeApp.h-still .h-tile{animation:none!important}   /* 홈을 다시 그릴 때(자료 도착 등) 카드가 또 서서히 나타나 깜빡이지 않게 */
 .v-enter .v-bar i,.v-enter .v-cost .v-seg-bar,.v-enter .v-arc,#homeApp .h-bar i,#homeApp .h-track i{animation-duration:.45s!important;animation-timing-function:var(--m-out)!important;animation-delay:0s!important}
 #vocApp.on{animation:mFade .16s ease-out both!important}
 /* FAQ·제품정보·전화주문 가격표도 메뉴를 누르면 같은 방식으로 살짝 나타남 */
