@@ -15360,9 +15360,152 @@ async function save(){
   }catch(e){console.error(e);if(ok){ok.disabled=false;ok.textContent="저장";}const box=document.querySelector("#dpUp .dp-found");if(box)box.insertAdjacentHTML("beforeend",`<div class="dp-f bad"><b>저장하지 못했습니다</b><span>${esc(e.message||"연결과 권한을 확인해 주세요.")}</span></div>`);}
   finally{busy=false;}
 }
+/* 배치 편집(layoutScript)이 매출·운영통계 카드를 홈에 꺼내 둘 때, 보지 않은 화면도 그려 둔다 */
+window.dashRenderAll=()=>{if(S&&O){renderSales();renderOps();}};
 /* 로그아웃하면 불러온 자료를 비운다 */
 new MutationObserver(()=>{if(document.body.classList.contains("auth-locked")){S=O=null;if(unMeta)unMeta();}else if(shown()&&page)render();else homeSum();}).observe(document.body,{attributes:true,attributeFilter:["class"]});
 go(page);
+})();
+</script>
+<style id="layoutStyle">
+/* 홈 대시보드 배치 편집(사람마다 따로 저장). 편집 중에는 카드가 살짝 흔들리고, 끌어서 옮기거나 숨기고, 매출·운영통계 카드는 홈에 꺼내 둘 수 있다. */
+#homeApp .dp-nav{position:relative}
+#homeApp .lay-tools{position:absolute;right:max(16px,calc((100% - 1240px)/2 + 48px));top:20px;display:flex;gap:6px}
+#homeApp .lay-tools button{height:30px;padding:0 14px;border:0;border-radius:980px;background:transparent;color:var(--ink-2);font:inherit;font-size:13px;font-weight:500;cursor:pointer}
+#homeApp .lay-tools button:hover{background:var(--fill-2);color:var(--ink)}
+#homeApp .lay-tools .lay-done{background:var(--brand);color:#fff}
+#homeApp .lay-tools .lay-done:hover{background:var(--brand);color:#fff;filter:brightness(1.1)}
+#homeApp .h-bento.lay-on{grid-auto-flow:dense}
+#homeApp .lay-pin{grid-column:span 2;cursor:pointer}
+#homeApp .lay-pin .dp-th em{color:var(--muted)}
+#homeApp .lay-pin:hover{box-shadow:var(--hair),0 6px 18px rgba(0,0,0,.06)}
+html #homeApp [data-lay][hidden]{display:none!important}
+html #homeApp.lay-edit [data-lay]{position:relative;cursor:grab;user-select:none;animation:layWig .32s ease-in-out infinite alternate!important}
+html #homeApp.lay-edit [data-lay]:nth-child(even){animation-delay:-.16s!important}
+html #homeApp.lay-edit [data-lay].lay-drag{opacity:.4;animation:none!important}
+#homeApp.lay-edit [data-lay] *{pointer-events:none}
+#homeApp.lay-edit [data-lay] .lay-ctl,#homeApp.lay-edit [data-lay] .lay-ctl *{pointer-events:auto}
+@keyframes layWig{from{transform:rotate(-.35deg)}to{transform:rotate(.35deg)}}
+@media (prefers-reduced-motion:reduce){html #homeApp.lay-edit [data-lay]{animation:none!important;outline:1.5px dashed var(--line-hover);outline-offset:3px}}
+#homeApp .lay-ctl{position:absolute;top:-9px;left:-9px;z-index:3;display:flex;gap:6px}
+#homeApp .lay-ctl button{display:grid;place-items:center;height:24px;min-width:24px;padding:0;border:0;border-radius:980px;background:#8e8e93;color:#fff;font:inherit;font-size:12px;font-weight:600;cursor:pointer;box-shadow:0 1px 3px rgba(0,0,0,.2)}
+#homeApp .lay-ctl button svg{width:12px;height:12px}
+#homeApp .lay-ctl .lay-pinb{padding:0 10px;background:var(--brand)}
+#homeApp .lay-ctl .lay-pinb.on{background:#8e8e93}
+#homeApp .lay-tray{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:14px;padding:12px 14px;border-radius:16px;background:var(--surface);box-shadow:var(--hair);font-size:13px;color:var(--muted)}
+#homeApp .lay-tray button{height:28px;padding:0 12px;border:0;border-radius:980px;background:var(--fill-2);color:var(--ink);font:inherit;font-size:13px;cursor:pointer}
+#homeApp .lay-tray button:hover{background:var(--brand-soft);color:var(--brand-ink)}
+@media (max-width:1000px){#homeApp .lay-tools{position:static;margin-left:8px}#homeApp .lay-pin{grid-column:auto}}
+</style>
+<script id="layoutScript">
+(function(){
+"use strict";
+const root=document.getElementById("homeApp"),nav=root&&root.querySelector(".dp-nav");if(!nav)return;
+const CON=[()=>root.querySelector("#hMain .h-bento"),()=>root.querySelector("#dSales .dp-grid"),()=>root.querySelector("#dOps .dp-grid")];
+const NAMES=["홈","전화주문 매출","CS 운영통계"];
+const page=()=>+(root.dataset.page||0);
+const txt=el=>{const n=el&&[...el.childNodes].find(x=>x.nodeType===3&&x.nodeValue.trim());return n?n.nodeValue.trim():"";};
+/* 카드 이름표: 홈은 누르면 가는 곳(data-act), 매출·운영통계는 카드 제목 */
+const keyOf=(el,p)=>p?p+":"+txt(el.querySelector(".dp-th>span")):"h:"+(el.dataset.act||(el.classList.contains("h-todo")?"todo":"")||txt(el.querySelector(":scope>span")));
+const label=k=>k.startsWith("pin:")?label(k.slice(4)):k.startsWith("h:")?({ret:"이번 달 반품 미처리",sb:"사방넷 반품처리",pend:"확인중 · 비용처리 예정",voc:"이번 달 VOC",todo:"할 일"}[k.slice(2)]||k.slice(2)):k.slice(2);
+/* ---------- 저장: 이 브라우저 + 서버(아이디별) ---------- */
+const LS="wbcs.homeLayout",EMPTY=()=>({o0:[],o1:[],o2:[],h0:[],h1:[],h2:[],pin:[]});
+let L=EMPTY(),loadedFor=null,saveT=0;
+const who=()=>typeof FBX!=="undefined"&&FBX?FBX.loginId||"":"";
+const path=id=>FIREBASE_ROOT+"/voc/userPrefs/"+id+"/homeLayout";
+const norm=v=>{const e=EMPTY();if(v&&typeof v==="object")for(const k in e)if(Array.isArray(v[k]))e[k]=v[k].filter(x=>typeof x==="string");return e;};
+function readLocal(id){try{return norm((JSON.parse(localStorage.getItem(LS)||"{}"))[id||"_"]);}catch(e){return EMPTY();}}
+function ensure(){
+  const id=who();if(loadedFor===id)return;loadedFor=id;L=readLocal(id);
+  if(!id||typeof FBX==="undefined"||!FBX.api)return;
+  FBX.api.get(FBX.api.ref(FBX.db,path(id))).then(s=>{if(who()!==id)return;const v=s.val();if(v){L=norm(v);writeLocal();applyAll();}}).catch(e=>console.error("home layout load failed",e));
+}
+function writeLocal(){try{const all=JSON.parse(localStorage.getItem(LS)||"{}");all[who()||"_"]=L;localStorage.setItem(LS,JSON.stringify(all));}catch(e){}}
+function save(){
+  writeLocal();clearTimeout(saveT);
+  saveT=setTimeout(()=>{const id=who();if(!id||!FBX.api)return;const empty=Object.values(L).every(a=>!a.length);
+    FBX.api.set(FBX.api.ref(FBX.db,path(id)),empty?null:L).catch(e=>{console.error(e);if(typeof showToast==="function")showToast("배치를 저장하지 못했습니다.");});},400);
+}
+/* ---------- 배치 적용: 화면을 그린 뒤 카드 순서·숨김·홈에 꺼낸 카드를 맞춘다 ---------- */
+let editing=false,applying=false;
+const ICX='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>';
+function apply(p){
+  const c=CON[p]();if(!c)return;
+  applying=true;
+  if(!p){
+    c.querySelectorAll(":scope>.lay-pin").forEach(n=>n.remove());
+    if(L.pin.length&&window.dashRenderAll)window.dashRenderAll();
+    for(const k of L.pin){
+      const sp=+k[0],src=[...(CON[sp]()||{children:[]}).children].find(el=>el.matches(".dp-tile")&&keyOf(el,sp)===k);if(!src)continue;
+      const n=src.cloneNode(true);n.classList.add("lay-pin");n.dataset.dgo=sp;n.dataset.lay="pin:"+k;n.querySelector(".lay-ctl")?.remove();
+      n.title=NAMES[sp]+" 화면 열기";c.appendChild(n);
+    }
+    c.classList.toggle("lay-on",!!(L.o0.length||L.h0.length||L.pin.length));
+  }
+  const items=[...c.children].filter(el=>el.matches(p?".dp-tile":".h-tile,.lay-pin"));
+  items.forEach(el=>{if(!el.dataset.lay)el.dataset.lay=keyOf(el,p);});
+  const ord=L["o"+p],hid=new Set(L["h"+p]),pos=k=>{const i=ord.indexOf(k);return i<0?1e6:i;};
+  items.map((el,i)=>[el,pos(el.dataset.lay),i]).sort((a,b)=>a[1]-b[1]||a[2]-b[2]).forEach(([el])=>c.appendChild(el));
+  items.forEach(el=>{el.hidden=hid.has(el.dataset.lay);el.querySelector(":scope>.lay-ctl")?.remove();
+    if(!editing)return el.removeAttribute("draggable");
+    el.draggable=true;
+    const pinned=p&&L.pin.includes(el.dataset.lay);
+    el.insertAdjacentHTML("afterbegin",`<span class="lay-ctl"><button type="button" data-lx aria-label="${esc(label(el.dataset.lay))} 숨기기">${ICX}</button>${p?`<button type="button" class="lay-pinb${pinned?" on":""}" data-lp>${pinned?"홈에서 빼기":"홈에 추가"}</button>`:""}</span>`);});
+  c.parentElement.querySelector(":scope>.lay-tray")?.remove();
+  if(editing){const hs=items.filter(el=>el.hidden);
+    c.insertAdjacentHTML("afterend",`<div class="lay-tray">${hs.length?"숨긴 카드":"카드를 끌어서 순서를 바꾸세요"}${hs.map(el=>`<button type="button" data-lr="${esc(el.dataset.lay)}">${esc(label(el.dataset.lay))} +</button>`).join("")}</div>`);}
+  applying=false;
+}
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+function applyAll(){[0,1,2].forEach(apply);}
+/* 다시 그려질 때마다(자료 도착·기간 바꾸기) 배치를 다시 맞춘다 */
+const mo=new MutationObserver(()=>{if(applying)return;ensure();applyAll();});
+["hMain","dSales","dOps"].forEach(id=>{const el=document.getElementById(id);if(el)mo.observe(el,{childList:true});});
+const saveOrder=p=>{const c=CON[p]();if(c){L["o"+p]=[...c.children].filter(el=>el.dataset.lay).map(el=>el.dataset.lay);save();}};
+/* ---------- 편집 버튼 ---------- */
+const tools=document.createElement("div");tools.className="lay-tools";nav.appendChild(tools);
+function setEdit(on){
+  editing=on;root.classList.toggle("lay-edit",on);
+  tools.innerHTML=on?`<button type="button" data-lreset>기본 배치로</button><button type="button" class="lay-done" data-ledit>완료</button>`:`<button type="button" data-ledit>편집</button>`;
+  applyAll();
+}
+setEdit(false);
+tools.addEventListener("click",e=>{
+  if(e.target.closest("[data-ledit]"))setEdit(!editing);
+  else if(e.target.closest("[data-lreset]")){const p=page();L["o"+p]=[];L["h"+p]=[];if(!p)L.pin=[];save();if(window.homeDraw&&!p)window.homeDraw();applyAll();}
+});
+document.addEventListener("keydown",e=>{if(editing&&e.key==="Escape")setEdit(false);});
+/* 편집 중 카드 안 누르기는 막고, 숨기기·홈에 추가·되살리기만 받는다 */
+root.addEventListener("click",e=>{
+  if(!editing)return;
+  const x=e.target.closest("[data-lx],[data-lp],[data-lr]"),card=e.target.closest("[data-lay]");
+  if(!x){if(card){e.preventDefault();e.stopPropagation();}return;}
+  e.preventDefault();e.stopPropagation();const p=page();
+  if(x.dataset.lr!=null){L["h"+p]=L["h"+p].filter(k=>k!==x.dataset.lr);}
+  else if(x.hasAttribute("data-lx")){const k=card.dataset.lay;if(k.startsWith("pin:"))L.pin=L.pin.filter(v=>"pin:"+v!==k);else L["h"+p]=[...new Set([...L["h"+p],k])];}
+  else{const k=card.dataset.lay;L.pin=L.pin.includes(k)?L.pin.filter(v=>v!==k):[...L.pin,k];
+    if(typeof showToast==="function")showToast(L.pin.includes(k)?"홈에 추가했습니다":"홈에서 뺐습니다");}
+  save();applyAll();
+},true);
+/* ---------- 끌어서 옮기기: 다른 카드는 비켜 주며 부드럽게 움직인다 ---------- */
+let drag=null;
+root.addEventListener("dragstart",e=>{const el=editing&&e.target.closest&&e.target.closest("[data-lay]");if(!el)return;drag=el;el.classList.add("lay-drag");e.dataTransfer.effectAllowed="move";try{e.dataTransfer.setData("text/plain","");}catch(_){}});
+root.addEventListener("dragover",e=>{
+  if(!drag)return;e.preventDefault();
+  const t=e.target.closest&&e.target.closest("[data-lay]");if(!t||t===drag||t.parentElement!==drag.parentElement||t._moving)return;
+  const sib=[...drag.parentElement.children],before=sib.indexOf(drag)>sib.indexOf(t);
+  const els=sib.filter(el=>el.dataset.lay&&!el.hidden),r0=new Map(els.map(el=>[el,el.getBoundingClientRect()]));
+  t.parentElement.insertBefore(drag,before?t:t.nextSibling);
+  if(matchMedia("(prefers-reduced-motion: reduce)").matches)return;
+  for(const el of els){const a=r0.get(el),b=el.getBoundingClientRect(),dx=a.left-b.left,dy=a.top-b.top;if(!dx&&!dy||el===drag)continue;
+    el._moving=true;el.animate([{translate:`${dx}px ${dy}px`},{translate:"0 0"}],{duration:260,easing:"cubic-bezier(.23,1,.32,1)"}).finished.finally(()=>{el._moving=false;});}
+});
+root.addEventListener("drop",e=>{if(drag)e.preventDefault();});
+root.addEventListener("dragend",()=>{if(!drag)return;drag.classList.remove("lay-drag");drag=null;saveOrder(page());});
+/* 다른 화면으로 넘기거나 로그아웃하면 편집을 끝낸다 */
+new MutationObserver(()=>{if(editing&&!root.classList.contains("on"))setEdit(false);}).observe(root,{attributes:true,attributeFilter:["class"]});
+new MutationObserver(()=>{if(document.body.classList.contains("auth-locked")){loadedFor=null;if(editing)setEdit(false);}}).observe(document.body,{attributes:true,attributeFilter:["class"]});
+nav.addEventListener("click",e=>{if(e.target.closest("[data-go]")&&editing)setTimeout(applyAll,0);});
 })();
 </script>
 <style id="authFlowStyle">
