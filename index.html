@@ -13066,9 +13066,11 @@ async function importCons(rows){
   const by=who(),at=F.api.serverTimestamp(),ups={};for(const {id,...c} of fresh)ups["consult/"+id]={...c,by,at};
   try{await F.api.update(rref(),ups);toast(`상담 ${fresh.length.toLocaleString()}건을 넣었습니다.`);}catch(e){console.error(e);toast(failMsg("상담 RAW를 저장하지 못했습니다.",e));}
 }
+/* 대시보드 업로드 창이 미리 알려 줄 수 있게: 상담이력으로 읽을 수 있는 표인지(번호·고객명·주문번호 열) */
+window.returnsConsultOk=rows=>!!consRows(rows);
 window.returnsAddConsult=async rows=>{
   const F=fb();if(!F)throw new Error("서버에 연결되지 않았습니다.");
-  const r=consRows(rows);if(!r)return 0;startCons();await consReady;const fresh=r.filter(c=>!CONS.has(c.id));if(!fresh.length)return 0;
+  const r=consRows(rows);if(!r)throw new Error("파일에 번호·고객명·주문번호 열이 없어 반품에 붙일 수 없습니다");startCons();await consReady;const fresh=r.filter(c=>!CONS.has(c.id));if(!fresh.length)return 0;
   const by=who(),at=F.api.serverTimestamp(),ups={};for(const {id,...c} of fresh)ups["consult/"+id]={...c,by,at};
   await F.api.update(rref(),ups);return fresh.length;};
 function consFile(){const f=document.createElement("input");f.type="file";f.accept=".zip,.xlsx,.xls,.csv";
@@ -15454,7 +15456,7 @@ function rangeOf(rows){const ds=rows.map(r=>r.d).sort();return ds.length?(ds[0]=
 function showFound(){
   const box=document.querySelector("#dpUp .dp-found");if(!box)return;
   box.innerHTML=found.map(f=>f.bad?`<div class="dp-f bad"><b>${esc(f.name)}</b><span>${esc(f.err||"어떤 자료인지 알아보지 못했습니다. 받은 파일 그대로인지 확인해 주세요.")}</span></div>`
-    :`<div class="dp-f"><b>${esc(f.label)}</b><span>${esc(f.name)} · ${num(f.rows.length)}건 · ${rangeOf(f.rows)}${f.type==="pg"||f.type==="bank"?" · 합계 "+won(f.rows.reduce((a,r)=>a+r.a,0)):""}${f.type==="call"&&f.skip?` · 연결 안 된 통화 ${num(f.skip)}건 제외`:""}${f.nd?` · 날짜를 읽지 못한 ${num(f.nd)}줄 제외(날짜 칸 서식을 확인해 주세요)`:""}${f.type==="crm"&&f.ret&&f.ret.length>1?` · 반품문의 ${num(f.ret.length-1)}건은 반품 관리 상담 RAW에도 넣음`:""}${f.type==="bank"&&f.other?` · 전화주문 아닌 ${num(f.other)}건 제외`:""}${f.type==="ship"&&f.other?` · 일반주문 아닌 ${num(f.other)}건 제외`:""}${f.type==="bank"&&f.skip?` · 입금날짜 없는 ${num(f.skip)}건 제외`:""}${f.type==="crm"||f.type==="call"?" · 이 날짜들은 새 자료로 바뀝니다":f.type==="bank"?" · 이 날짜들의 입금은 새 자료로 바뀝니다(여기 없는 같은 날 입금은 지워짐)":""}</span></div>`).join("");
+    :`<div class="dp-f"><b>${esc(f.label)}</b><span>${esc(f.name)} · ${num(f.rows.length)}건 · ${rangeOf(f.rows)}${f.type==="pg"||f.type==="bank"?" · 합계 "+won(f.rows.reduce((a,r)=>a+r.a,0)):""}${f.type==="call"&&f.skip?` · 연결 안 된 통화 ${num(f.skip)}건 제외`:""}${f.nd?` · 날짜를 읽지 못한 ${num(f.nd)}줄 제외(날짜 칸 서식을 확인해 주세요)`:""}${f.type==="crm"&&f.ret&&f.ret.length>1&&window.returnsConsultOk&&!window.returnsConsultOk(f.ret)?` · 번호·고객명·주문번호 열이 없어 반품문의 ${num(f.ret.length-1)}건은 반품 관리 상담이력에 넣지 못합니다(운영통계는 저장됩니다)`:""}${f.type==="crm"&&f.ret&&f.ret.length>1&&!(window.returnsConsultOk&&!window.returnsConsultOk(f.ret))?` · 반품문의 ${num(f.ret.length-1)}건은 반품 관리 상담이력에도 넣음`:""}${f.type==="bank"&&f.other?` · 전화주문 아닌 ${num(f.other)}건 제외`:""}${f.type==="ship"&&f.other?` · 일반주문 아닌 ${num(f.other)}건 제외`:""}${f.type==="bank"&&f.skip?` · 입금날짜 없는 ${num(f.skip)}건 제외`:""}${f.type==="crm"||f.type==="call"?" · 이 날짜들은 새 자료로 바뀝니다":f.type==="bank"?" · 이 날짜들의 입금은 새 자료로 바뀝니다(여기 없는 같은 날 입금은 지워짐)":""}</span></div>`).join("");
   const ok=document.querySelector("#dpUp [data-u=save]");if(ok)ok.disabled=!found.some(f=>!f.bad&&f.rows.length);
 }
 /* 한 번에 올린 파일 중 같은 종류(상담·통화·입금)가 같은 날을 함께 담고 있으면 하나로 합친다(뒤 파일이 앞 파일의 그날을 통째로 덮지 않게).
