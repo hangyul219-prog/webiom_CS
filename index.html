@@ -15098,7 +15098,7 @@ nav.addEventListener("click",e=>{const b=e.target.closest("[data-go]");if(b)goT(
 hMain.addEventListener("click",e=>{const b=e.target.closest("[data-dgo]");if(b)goT(+b.dataset.dgo,"vt-next");});
 /* 홈 스크립트가 창(capture)에서 키를 막으므로 같은 단계에서 받는다 */
 addEventListener("keydown",e=>{
-  if(!root.classList.contains("on")||e.altKey||e.ctrlKey||e.metaKey||(e.key!=="ArrowLeft"&&e.key!=="ArrowRight"))return;
+  if(!root.classList.contains("on")||root.classList.contains("lay-edit")||e.altKey||e.ctrlKey||e.metaKey||(e.key!=="ArrowLeft"&&e.key!=="ArrowRight"))return;
   if(e.target.closest&&e.target.closest("input,textarea,select,[contenteditable],.dp-modal,.tabbar"))return;
   e.preventDefault();if(e.repeat)return;goT(page+(e.key==="ArrowRight"?1:-1),e.key==="ArrowRight"?"vt-next":"vt-prev");
 },true);
@@ -15169,10 +15169,10 @@ const sameSpan=(base,L,sum)=>{const cb=base<L?base:L,ws=monday(base),ms1=mStart(
 const NA={big:"–",unit:"",cls:""};
 
 /* ---------- 홈 첫 화면 위 요약 두 줄(누르면 그 화면으로) ---------- */
-let sumLast=null;
+let sumLast=null,sumFail=false;
 window.homeDashSum=()=>(sumLast=sumHTML());
 function sumHTML(){
-  if(!S||!O)return `<div class="dp-sums dp-wait"><div class="dp-sum"><span class="k">전화주문 매출</span><b>&nbsp;</b><em>불러오는 중…</em></div><div class="dp-sum"><span class="k">CS 운영통계</span><b>&nbsp;</b><em>불러오는 중…</em></div></div>`;
+  if(!S||!O)return sumFail?"":`<div class="dp-sums dp-wait"><div class="dp-sum"><span class="k">전화주문 매출</span><b>&nbsp;</b><em>불러오는 중…</em></div><div class="dp-sum"><span class="k">CS 운영통계</span><b>&nbsp;</b><em>불러오는 중…</em></div></div>`;
   const row=(i,k,v,c)=>`<button type="button" class="dp-sum" data-dgo="${i}"><span class="k">${k}</span><b>${v}</b>${c}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>`;
   const vs=(x,w)=>x.unit?`<em class="${x.cls}">${w} ${x.big}${x.unit}</em>`:"";
   const out=[];
@@ -15183,7 +15183,7 @@ function sumHTML(){
   return out.length?`<div class="dp-sums">${out.join("")}</div>`:"";
 }
 /* 요약이 달라졌을 때만 홈을 다시 그린다. 홈은 그릴 때마다 #homeApp 클래스를 건드려(h-still) 아래 감시가 다시 불리므로, 비교 없이 그리면 끝없이 다시 그린다. */
-function homeSum(){if(!shown()||page)return;load().then(()=>{if(sumHTML()!==sumLast&&window.homeDraw)window.homeDraw();},e=>console.error(e));}
+function homeSum(){if(!shown()||page)return;load().then(()=>{sumFail=false;},e=>{console.error(e);sumFail=true;}).then(()=>{if(sumHTML()!==sumLast&&window.homeDraw)window.homeDraw();});}
 /* ---------- 전화주문 매출 ---------- */
 function renderSales(){
   const P=period(DS[1],S.day),{base,a,e}=P,L=lastDate(S.day)||base;
@@ -15382,7 +15382,10 @@ go(page);
 html #homeApp [data-lay][hidden]{display:none!important}
 html #homeApp.lay-edit [data-lay]{position:relative;cursor:grab;user-select:none;animation:layWig .32s ease-in-out infinite alternate!important}
 html #homeApp.lay-edit [data-lay]:nth-child(even){animation-delay:-.16s!important}
-html #homeApp.lay-edit [data-lay].lay-drag{opacity:.4;animation:none!important}
+html #homeApp.lay-edit [data-lay]{touch-action:none}
+html #homeApp.lay-edit [data-lay].lay-drag{z-index:20;cursor:grabbing;animation:none!important;box-shadow:0 18px 40px rgba(0,0,0,.18)!important;opacity:.96}
+body.lay-dragging,body.lay-dragging *{cursor:grabbing!important;user-select:none!important}
+html #homeApp.lay-edit [data-lay]:focus-visible{outline:2px solid var(--brand);outline-offset:3px}
 #homeApp.lay-edit [data-lay] *{pointer-events:none}
 #homeApp.lay-edit [data-lay] .lay-ctl,#homeApp.lay-edit [data-lay] .lay-ctl *{pointer-events:auto}
 @keyframes layWig{from{transform:rotate(-.35deg)}to{transform:rotate(.35deg)}}
@@ -15410,7 +15413,7 @@ const keyOf=(el,p)=>p?p+":"+txt(el.querySelector(".dp-th>span")):"h:"+(el.datase
 const label=k=>k.startsWith("pin:")?label(k.slice(4)):k.startsWith("h:")?({ret:"이번 달 반품 미처리",sb:"사방넷 반품처리",pend:"확인중 · 비용처리 예정",voc:"이번 달 VOC",todo:"할 일"}[k.slice(2)]||k.slice(2)):k.slice(2);
 /* ---------- 저장: 이 브라우저 + 서버(아이디별) ---------- */
 const LS="wbcs.homeLayout",EMPTY=()=>({o0:[],o1:[],o2:[],h0:[],h1:[],h2:[],pin:[]});
-let L=EMPTY(),loadedFor=null,saveT=0;
+let L=EMPTY(),loadedFor=null,saveT=0,saved=0;
 const who=()=>typeof FBX!=="undefined"&&FBX?FBX.loginId||"":"";
 const path=id=>FIREBASE_ROOT+"/voc/userPrefs/"+id+"/homeLayout";
 const norm=v=>{const e=EMPTY();if(v&&typeof v==="object")for(const k in e)if(Array.isArray(v[k]))e[k]=v[k].filter(x=>typeof x==="string");return e;};
@@ -15418,14 +15421,18 @@ function readLocal(id){try{return norm((JSON.parse(localStorage.getItem(LS)||"{}
 function ensure(){
   const id=who();if(loadedFor===id)return;loadedFor=id;L=readLocal(id);
   if(!id||typeof FBX==="undefined"||!FBX.api)return;
-  FBX.api.get(FBX.api.ref(FBX.db,path(id))).then(s=>{if(who()!==id)return;const v=s.val();if(v){L=norm(v);writeLocal();applyAll();}}).catch(e=>console.error("home layout load failed",e));
+  const s0=saved;FBX.api.get(FBX.api.ref(FBX.db,path(id))).then(s=>{if(who()!==id||saved!==s0)return;   /* 기다리는 사이 바꾼 배치가 있으면 그게 최신 */const v=s.val();if(v){L=norm(v);writeLocal();applyAll();}}).catch(e=>console.error("home layout load failed",e));
 }
 function writeLocal(){try{const all=JSON.parse(localStorage.getItem(LS)||"{}");all[who()||"_"]=L;localStorage.setItem(LS,JSON.stringify(all));}catch(e){}}
 function save(){
+  saved++;if(editing)return;   /* 편집 중에는 화면에만: 완료를 누를 때 저장 */
   writeLocal();clearTimeout(saveT);
   saveT=setTimeout(()=>{const id=who();if(!id||!FBX.api)return;const empty=Object.values(L).every(a=>!a.length);
     FBX.api.set(FBX.api.ref(FBX.db,path(id)),empty?null:L).catch(e=>{console.error(e);if(typeof showToast==="function")showToast("배치를 저장하지 못했습니다.");});},400);
 }
+/* 화면 순서: 저장된 순서를 따르고, 저장에 없는 카드(새로 생긴 카드)는 원래 순서대로 뒤에. 돌려주는 값은 keys의 번호 */
+const arrange=(keys,ord)=>{const pos=k=>{const i=ord.indexOf(k);return i<0?1e6:i;};return keys.map((k,i)=>[pos(k),i]).sort((a,b)=>a[0]-b[0]||a[1]-b[1]).map(x=>x[1]);};
+console.assert(arrange(["a","b","c","n"],["c","a","b"]).join()==="2,0,1,3"&&arrange(["a","n1","b","n2"],["b","a"]).join()==="2,0,1,3"&&arrange(["a","b"],[]).join()==="0,1"&&arrange(["a"],["x","a"]).join()==="0","배치 순서 자가 점검 실패");
 /* ---------- 배치 적용: 화면을 그린 뒤 카드 순서·숨김·홈에 꺼낸 카드를 맞춘다 ---------- */
 let editing=false,applying=false;
 const ICX='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>';
@@ -15437,18 +15444,19 @@ function apply(p){
     if(L.pin.length&&window.dashRenderAll)window.dashRenderAll();
     for(const k of L.pin){
       const sp=+k[0],src=[...(CON[sp]()||{children:[]}).children].find(el=>el.matches(".dp-tile")&&keyOf(el,sp)===k);if(!src)continue;
-      const n=src.cloneNode(true);n.classList.add("lay-pin");n.dataset.dgo=sp;n.dataset.lay="pin:"+k;n.querySelector(".lay-ctl")?.remove();
+      const n=src.cloneNode(true);n.classList.add("lay-pin");n.dataset.dgo=sp;n.dataset.lay="pin:"+k;n.querySelector(".lay-ctl")?.remove();[n,...n.querySelectorAll("[data-dact],[tabindex],[role=button]")].forEach(x=>{x.removeAttribute("data-dact");x.removeAttribute("tabindex");x.removeAttribute("role");x.removeAttribute("aria-label");x.classList.remove("dp-click");});
       n.title=NAMES[sp]+" 화면 열기";c.appendChild(n);
     }
     c.classList.toggle("lay-on",!!(L.o0.length||L.h0.length||L.pin.length));
   }
   const items=[...c.children].filter(el=>el.matches(p?".dp-tile":".h-tile,.lay-pin"));
-  items.forEach(el=>{if(!el.dataset.lay)el.dataset.lay=keyOf(el,p);});
-  const ord=L["o"+p],hid=new Set(L["h"+p]),pos=k=>{const i=ord.indexOf(k);return i<0?1e6:i;};
-  items.map((el,i)=>[el,pos(el.dataset.lay),i]).sort((a,b)=>a[1]-b[1]||a[2]-b[2]).forEach(([el])=>c.appendChild(el));
+  items.forEach((el,i)=>{if(!el.dataset.lay)el.dataset.lay=keyOf(el,p);if(el.dataset.layI==null)el.dataset.layI=el.classList.contains("lay-pin")?1000+L.pin.indexOf(el.dataset.lay.slice(4)):i;});
+  items.sort((a,b)=>a.dataset.layI-b.dataset.layI);   /* 그려진 원래 순서에서 출발해야 취소·기본 배치로가 제자리로 돌아간다 */
+  const hid=new Set(L["h"+p]);
+  arrange(items.map(el=>el.dataset.lay),L["o"+p]).forEach(i=>c.appendChild(items[i]));
   items.forEach(el=>{el.hidden=hid.has(el.dataset.lay);el.querySelector(":scope>.lay-ctl")?.remove();
-    if(!editing)return el.removeAttribute("draggable");
-    el.draggable=true;
+    if(!editing){if(el.dataset.layTab)el.removeAttribute("tabindex");delete el.dataset.layTab;return;}
+    if(!el.hasAttribute("tabindex")){el.tabIndex=0;el.dataset.layTab=1;}
     const pinned=p&&L.pin.includes(el.dataset.lay);
     el.insertAdjacentHTML("afterbegin",`<span class="lay-ctl"><button type="button" data-lx aria-label="${esc(label(el.dataset.lay))} 숨기기">${ICX}</button>${p?`<button type="button" class="lay-pinb${pinned?" on":""}" data-lp>${pinned?"홈에서 빼기":"홈에 추가"}</button>`:""}</span>`);});
   c.parentElement.querySelector(":scope>.lay-tray")?.remove();
@@ -15464,17 +15472,26 @@ const mo=new MutationObserver(()=>{if(applying)return;ensure();applyAll();});
 const saveOrder=p=>{const c=CON[p]();if(c){L["o"+p]=[...c.children].filter(el=>el.dataset.lay).map(el=>el.dataset.lay);save();}};
 /* ---------- 편집 버튼 ---------- */
 const tools=document.createElement("div");tools.className="lay-tools";nav.appendChild(tools);
-function setEdit(on){
+/* 편집 중에는 바꾼 배치를 화면에만 보여 주고, 완료를 눌러야 저장한다. 취소·Esc·다른 화면으로 가기·로그아웃은 편집 전으로 되돌린다. */
+let backup=null;
+function setEdit(on,keep){
+  if(on===editing&&on)return;
+  if(on)backup=JSON.parse(JSON.stringify(L));
+  else if(editing&&!keep&&backup){const pinChanged=JSON.stringify(backup.pin)!==JSON.stringify(L.pin);L=backup;if(pinChanged&&window.homeDraw)window.homeDraw();}
   editing=on;root.classList.toggle("lay-edit",on);
-  tools.innerHTML=on?`<button type="button" data-lreset>기본 배치로</button><button type="button" class="lay-done" data-ledit>완료</button>`:`<button type="button" data-ledit>편집</button>`;
-  applyAll();
+  tools.innerHTML=on?`<button type="button" data-lreset>기본 배치로</button><button type="button" data-lcancel>취소</button><button type="button" class="lay-done" data-ldone>완료</button>`:`<button type="button" data-ledit>편집</button>`;
+  if(!on&&keep)save();
+  backup=on?backup:null;applyAll();
 }
 setEdit(false);
 tools.addEventListener("click",e=>{
-  if(e.target.closest("[data-ledit]"))setEdit(!editing);
+  if(e.target.closest("[data-ledit]"))setEdit(true);
+  else if(e.target.closest("[data-ldone]"))setEdit(false,true);
+  else if(e.target.closest("[data-lcancel]"))setEdit(false);
   else if(e.target.closest("[data-lreset]")){const p=page();L["o"+p]=[];L["h"+p]=[];if(!p)L.pin=[];save();if(window.homeDraw&&!p)window.homeDraw();applyAll();}
 });
-document.addEventListener("keydown",e=>{if(editing&&e.key==="Escape")setEdit(false);});
+/* 홈 스크립트가 창(capture)에서 키 전달을 막으므로 같은 단계에서 받는다 */
+window.addEventListener("keydown",e=>{if(editing&&e.key==="Escape")setEdit(false);},true);
 /* 편집 중 카드 안 누르기는 막고, 숨기기·홈에 추가·되살리기만 받는다 */
 root.addEventListener("click",e=>{
   if(!editing)return;
@@ -15484,24 +15501,59 @@ root.addEventListener("click",e=>{
   if(x.dataset.lr!=null){L["h"+p]=L["h"+p].filter(k=>k!==x.dataset.lr);}
   else if(x.hasAttribute("data-lx")){const k=card.dataset.lay;if(k.startsWith("pin:"))L.pin=L.pin.filter(v=>"pin:"+v!==k);else L["h"+p]=[...new Set([...L["h"+p],k])];}
   else{const k=card.dataset.lay;L.pin=L.pin.includes(k)?L.pin.filter(v=>v!==k):[...L.pin,k];
-    if(typeof showToast==="function")showToast(L.pin.includes(k)?"홈에 추가했습니다":"홈에서 뺐습니다");}
+}
   save();applyAll();
 },true);
-/* ---------- 끌어서 옮기기: 다른 카드는 비켜 주며 부드럽게 움직인다 ---------- */
-let drag=null;
-root.addEventListener("dragstart",e=>{const el=editing&&e.target.closest&&e.target.closest("[data-lay]");if(!el)return;drag=el;el.classList.add("lay-drag");e.dataTransfer.effectAllowed="move";try{e.dataTransfer.setData("text/plain","");}catch(_){}});
-root.addEventListener("dragover",e=>{
-  if(!drag)return;e.preventDefault();
-  const t=e.target.closest&&e.target.closest("[data-lay]");if(!t||t===drag||t.parentElement!==drag.parentElement||t._moving)return;
-  const sib=[...drag.parentElement.children],before=sib.indexOf(drag)>sib.indexOf(t);
-  const els=sib.filter(el=>el.dataset.lay&&!el.hidden),r0=new Map(els.map(el=>[el,el.getBoundingClientRect()]));
-  t.parentElement.insertBefore(drag,before?t:t.nextSibling);
-  if(matchMedia("(prefers-reduced-motion: reduce)").matches)return;
-  for(const el of els){const a=r0.get(el),b=el.getBoundingClientRect(),dx=a.left-b.left,dy=a.top-b.top;if(!dx&&!dy||el===drag)continue;
-    el._moving=true;el.animate([{translate:`${dx}px ${dy}px`},{translate:"0 0"}],{duration:260,easing:"cubic-bezier(.23,1,.32,1)"}).finished.finally(()=>{el._moving=false;});}
+/* ---------- 끌어서 옮기기: 다른 카드는 비켜 주며 부드럽게 움직인다 ----------
+   브라우저 기본 끌어 놓기(HTML5 drag)는 끄는 동안 휠 스크롤이 막히고 터치에서 안 돼서, 포인터로 직접 끈다.
+   끄는 카드는 손가락·마우스를 따라오고, 휠로 스크롤해도 따라오며, 화면 위·아래 끝에 대면 저절로 스크롤된다. */
+const RM=matchMedia("(prefers-reduced-motion: reduce)");
+let drag=null;   /* {el,id,x0,y0,gx,gy,x,y,on,raf} */
+function moveTo(el,t,before){   /* el을 t 앞/뒤로 옮기고, 비켜 준 카드는 원래 자리에서 미끄러져 온다 */
+  const sib=[...el.parentElement.children].filter(x=>x.dataset.lay&&!x.hidden),r0=new Map(sib.map(x=>[x,x.getBoundingClientRect()]));
+  el.parentElement.insertBefore(el,before?t:t.nextSibling);
+  if(RM.matches)return;
+  for(const x of sib){if(x===el)continue;const a=r0.get(x),b=x.getBoundingClientRect(),dx=a.left-b.left,dy=a.top-b.top;if(!dx&&!dy)continue;
+    x._moving=true;x.animate([{translate:`${dx}px ${dy}px`},{translate:"0 0"}],{duration:260,easing:"cubic-bezier(.23,1,.32,1)"}).finished.finally(()=>{x._moving=false;});}
+}
+function follow(){   /* 끄는 카드를 포인터 위치에 두고, 아래에 있는 카드와 자리를 바꾼다 */
+  const d=drag,el=d.el;el.style.translate="";
+  const r=el.getBoundingClientRect();el.style.translate=`${d.x-d.gx-r.left}px ${d.y-d.gy-r.top}px`;
+  el.style.pointerEvents="none";const hit=document.elementFromPoint(d.x,d.y);el.style.pointerEvents="";
+  const t=hit&&hit.closest("[data-lay]");
+  if(t&&t!==el&&t.parentElement===el.parentElement&&!t._moving){const sib=[...el.parentElement.children];moveTo(el,t,sib.indexOf(el)>sib.indexOf(t));
+    el.style.translate="";const r2=el.getBoundingClientRect();el.style.translate=`${d.x-d.gx-r2.left}px ${d.y-d.gy-r2.top}px`;}
+}
+function edgeScroll(){   /* 위·아래 끝 70px 안에 있으면 그만큼 빠르게 스크롤 */
+  if(!drag||!drag.on)return;const E=70,y=drag.y,v=y<E?-(E-y)/4:y>innerHeight-E?(y-(innerHeight-E))/4:0;
+  if(v){window.scrollBy(0,v);follow();}drag.raf=requestAnimationFrame(edgeScroll);
+}
+root.addEventListener("pointerdown",e=>{
+  if(!editing||e.button!==0||e.target.closest(".lay-ctl"))return;const el=e.target.closest("[data-lay]");if(!el)return;
+  const r=el.getBoundingClientRect();drag={el,id:e.pointerId,x0:e.clientX,y0:e.clientY,x:e.clientX,y:e.clientY,gx:e.clientX-r.left,gy:e.clientY-r.top,on:false};
 });
-root.addEventListener("drop",e=>{if(drag)e.preventDefault();});
-root.addEventListener("dragend",()=>{if(!drag)return;drag.classList.remove("lay-drag");drag=null;saveOrder(page());});
+addEventListener("pointermove",e=>{
+  const d=drag;if(!d||e.pointerId!==d.id)return;d.x=e.clientX;d.y=e.clientY;
+  if(!d.on){if(Math.hypot(d.x-d.x0,d.y-d.y0)<6)return;d.on=true;d.el.classList.add("lay-drag");document.body.classList.add("lay-dragging");edgeScroll();}
+  e.preventDefault();follow();
+},{passive:false});
+addEventListener("scroll",()=>{if(drag&&drag.on)follow();},true);
+function endDrag(){
+  const d=drag;if(!d)return;drag=null;cancelAnimationFrame(d.raf);document.body.classList.remove("lay-dragging");
+  if(!d.on)return;const el=d.el;el.classList.remove("lay-drag");
+  const tr=el.style.translate;el.style.translate="";
+  if(tr&&!RM.matches){const [x,y]=tr.split(" ");el.animate([{translate:`${x} ${y||"0px"}`},{translate:"0 0"}],{duration:220,easing:"cubic-bezier(.23,1,.32,1)"});}
+  saveOrder(page());
+}
+addEventListener("pointerup",e=>{if(drag&&e.pointerId===drag.id)endDrag();});
+addEventListener("pointercancel",e=>{if(drag&&e.pointerId===drag.id)endDrag();});
+/* 키보드: 편집 중 카드에 포커스하고 화살표로 앞뒤 카드와 자리를 바꾼다 */
+window.addEventListener("keydown",e=>{
+  if(!editing||!/^Arrow/.test(e.key))return;const el=e.target.closest&&e.target.closest("[data-lay]");if(!el||e.target!==el)return;
+  e.preventDefault();e.stopPropagation();
+  const sib=[...el.parentElement.children].filter(x=>x.dataset.lay&&!x.hidden),i=sib.indexOf(el),back=e.key==="ArrowLeft"||e.key==="ArrowUp",t=sib[back?i-1:i+1];
+  if(!t)return;moveTo(el,t,back);el.focus();saveOrder(page());
+},true);
 /* 다른 화면으로 넘기거나 로그아웃하면 편집을 끝낸다 */
 new MutationObserver(()=>{if(editing&&!root.classList.contains("on"))setEdit(false);}).observe(root,{attributes:true,attributeFilter:["class"]});
 new MutationObserver(()=>{if(document.body.classList.contains("auth-locked")){loadedFor=null;if(editing)setEdit(false);}}).observe(document.body,{attributes:true,attributeFilter:["class"]});
@@ -15589,10 +15641,10 @@ cats.addEventListener("click",e=>{if(matchMedia("(max-width:1000px)").matches&&e
 .help-card{padding-right:18px}
 
 /* 2) 버튼·메뉴·탭: 색만 빠르게, 누를 때만 살짝 */
-.ui-dlg-b button,.v-nav,.v-filter,.side-fold,.side-tools button,.side-link,.chip,.v-tab,.v-btn,.tk-btn,.act,.key,.faq,.manual-card,.q,.hcat,#homeApp .h-tile,#homeApp .h-list>button,#homeApp .dp-arrow,#homeApp .dp-dots button,#homeApp .dp-step button,#homeApp .dp-sel button{
+.ui-dlg-b button,.v-nav,.v-filter,.side-fold,.side-tools button,.side-link,.chip,.v-tab,.v-btn,.tk-btn,.act,.key,.faq,.manual-card,.q,.hcat,#homeApp .h-tile,#homeApp .h-list>button,#homeApp .dp-step button,#homeApp .dp-sel button{
   transition:background-color var(--m-fast) ease-out,color var(--m-fast) ease-out,border-color var(--m-fast) ease-out,box-shadow .16s ease-out,opacity var(--m-fast) ease-out,transform .16s var(--m-out)!important}
 .act:hover,.key:hover,.chip:hover,.faq:hover,.manual-card:hover,#homeApp .h-tile:hover,.v-btn:hover,.tk-btn:hover{transform:none!important}
-.v-btn:not(:disabled):active,.tk-btn:not(:disabled):active,.ui-dlg-b button:not(:disabled):active,.v-nav:active,.v-filter:active,.side-fold:active,.side-tools button:active,#homeApp .dp-arrow:active,#homeApp .dp-step button:active,.act:active,.key:active,.side-link:active,.chip:active,.v-tab:active,.q:active,.hcat:active,#homeApp .h-list>button:active{transform:scale(.97)!important;transition-duration:.06s!important}
+.v-btn:not(:disabled):active,.tk-btn:not(:disabled):active,.ui-dlg-b button:not(:disabled):active,.v-nav:active,.v-filter:active,.side-fold:active,.side-tools button:active,#homeApp .dp-step button:active,.act:active,.key:active,.side-link:active,.chip:active,.v-tab:active,.q:active,.hcat:active,#homeApp .h-list>button:active{transform:scale(.97)!important;transition-duration:.06s!important}
 .faq:active,.manual-card:active,#homeApp .h-tile:active{transform:scale(.99)!important;transition-duration:.06s!important}
 .auth-gate .auth-login:not(:disabled):active{transform:scale(.92)!important}
 
