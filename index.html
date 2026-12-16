@@ -4712,8 +4712,9 @@ document.getElementById("faqDetailDelete").addEventListener("click",async ()=>{
   if(typeof isRemoteEditing==="function" && isRemoteEditing("faq",kindId("faq",FAQ_DATA[idx],idx))){showToast("다른 접속자가 이 FAQ를 수정 중이라 지금은 삭제할 수 없습니다.");return;}
   const target=FAQ_DATA[idx];
   if(!(await uiConfirm(`“${qLines(target).title}” 항목을 삭제할까요?\n삭제한 항목은 휴지통에 30일 동안 보관되어 언제든 복구할 수 있습니다.`,{ok:"삭제",danger:true}))) return;
-  /* 확인 창을 띄운 사이 목록이 바뀌었을 수 있어 다시 찾는다. */
-  const at=FAQ_DATA.indexOf(target); if(at<0) return;
+  /* 확인 창을 띄운 사이 목록이 바뀌었거나 다른 직원이 수정을 시작했을 수 있어 다시 찾고 다시 확인한다. */
+  const at=target._id?FAQ_DATA.findIndex(x=>x._id===target._id):FAQ_DATA.indexOf(target); if(at<0){showToast("그사이 다른 곳에서 바뀐 항목이라 삭제하지 않았습니다.");return;}
+  if(typeof isRemoteEditing==="function" && isRemoteEditing("faq",kindId("faq",FAQ_DATA[at],at))){showToast("그사이 다른 접속자가 이 FAQ 수정을 시작해 삭제하지 않았습니다.");return;}
   const removed=FAQ_DATA.splice(at,1)[0];
   const trashId=typeof trashPut==="function"?trashPut("faq",removed,at):null;
   closeFaqDetail(false);
@@ -5132,6 +5133,7 @@ async function openForm(idx){
     const target=FAQ_DATA[targetIndex]; targetId=target?kindId("faq",target,targetIndex):null;
     if(!targetId) return;
     if(typeof isRemoteEditing==="function" && isRemoteEditing("faq",targetId)){showToast("다른 접속자가 이 FAQ를 수정 중입니다. 잠시 후 다시 시도해주세요.");return;}
+    if(blockIfOtherEdit("faq")) return;
     if(typeof setActiveEdit==="function"){
       const locked=await setActiveEdit("faq",targetId);
       if(!locked){showToast("다른 접속자가 이 FAQ를 먼저 수정하기 시작했습니다. 잠시 후 다시 시도해주세요.");return;}
@@ -5195,12 +5197,16 @@ formSave.addEventListener("click", async () => {
   if(!question){ formMsg.textContent = "질문을 입력해주세요."; fQuestion.focus(); return; }
   if(!answer){ formMsg.textContent = "답변을 입력해주세요."; fAnswer.focus(); return; }
 
-  const currentEditIndex = editId ? FAQ_DATA.findIndex((x,i)=>kindId("faq",x,i)===editId) : editIndex;
+  const findEdit = () => editId ? FAQ_DATA.findIndex((x,i)=>kindId("faq",x,i)===editId) : editIndex;
+  let currentEditIndex = findEdit();
   if(editId && currentEditIndex < 0){ formMsg.textContent="다른 변경으로 원본 항목을 찾을 수 없습니다. 창을 닫고 다시 열어주세요."; return; }
   const isNewEntry = currentEditIndex === null || currentEditIndex < 0;
   if(isNewEntry && fGreeting.checked) answer = addGreetingLines(answer);
   const dupOk = await checkDuplicateAnswer(answer, currentEditIndex);
   if(!dupOk) return;
+  /* 확인 창이 떠 있는 사이 다른 직원이 앞쪽 FAQ를 지우면 번호가 밀린다: ID로 다시 찾는다 */
+  currentEditIndex = findEdit();
+  if(editId && currentEditIndex < 0){ formMsg.textContent="다른 변경으로 원본 항목을 찾을 수 없습니다. 창을 닫고 다시 열어주세요."; return; }
   const auditAt = new Date().toISOString();
   const auditBy = faqAuditUser();
   const previous = (currentEditIndex !== null && currentEditIndex >= 0) ? FAQ_DATA[currentEditIndex] : null;
@@ -5828,6 +5834,7 @@ async function openProduct(id, vi, startEditing){
   prefetchProductImages(id);
   pmState = {p, v:0, i:0, copy:{}, linkName:p.name};
   if(startEditing && typeof isRemoteEditing==="function" && isRemoteEditing("product",p.id)){showToast("다른 접속자가 이 제품정보를 수정 중입니다.");startEditing=false;}
+  if(startEditing && blockIfOtherEdit("product")) startEditing=false;
   if(startEditing && typeof setActiveEdit==="function"){
     const locked=await setActiveEdit("product",p.id);
     if(!locked){showToast("다른 접속자가 이 제품정보를 먼저 수정하기 시작했습니다.");startEditing=false;}
@@ -5891,6 +5898,7 @@ pmMain.addEventListener("click", () => { if(!pmEditing) openZoom(pmState.i); });
 pmEditBtn.addEventListener("click", async () => {
   if(!pmEditing && pmState.p){
     if(typeof isRemoteEditing==="function" && isRemoteEditing("product",pmState.p.id)){showToast("다른 접속자가 이 제품정보를 수정 중입니다. 잠시 후 다시 시도해주세요.");return;}
+    if(blockIfOtherEdit("product")) return;
     if(typeof setActiveEdit==="function"){
       const locked=await setActiveEdit("product",pmState.p.id);
       if(!locked){showToast("다른 접속자가 이 제품정보를 먼저 수정하기 시작했습니다. 잠시 후 다시 시도해주세요.");return;}
@@ -5943,12 +5951,14 @@ function fillFieldsEdit(){
   document.getElementById("efKw").value = p.kw || "";
 }
 document.getElementById("efName").addEventListener("input", e => { pmState.p.name = e.target.value; pmTitle.textContent = e.target.value; relinkPhone(e.target.value); renderCatList(); touchDirty(); });
+document.getElementById("efName").addEventListener("change", e => { const t = e.target.value.trim(); if(t && t !== e.target.value){ e.target.value = t; pmState.p.name = t; pmTitle.textContent = t; renderCatList(); touchDirty(); } });   /* 끝 공백이 남으면 '제품정보 보기' 연결(정확히 같은 이름)이 깨진다 */
 /* 가격표는 제품 이름으로 제품정보를 연결하므로, 이름을 바꾸면 가격표의 연결도 같이 바꾼다. 이름을 잠시 비운 동안에는 마지막 이름을 유지한다. */
 function relinkPhone(next){
   const prev = pmState.linkName; next = String(next || "").trim();
   if(!next || !prev || prev === next) return;
+  /* 글자를 지우다 잠깐 다른 제품과 이름이 같아지면 연결을 옮기지 않는다(옮기면 그 제품 것이 되어 돌아오지 않는다) */
+  if(PROD.some(x => x !== pmState.p && (x.name === prev || x.name === next))) return;
   pmState.linkName = next;
-  if(PROD.some(x => x !== pmState.p && x.name === prev)) return;
   loadPhone();
   let n = 0;
   PHONE.forEach(ph => {
@@ -6153,6 +6163,8 @@ function pruneUnusedImages(){
   loadProducts();
   /* 서버 자료를 다 받기 전에는 정리하지 않는다(빈 목록 기준으로 이미지를 지우지 않도록). */
   if(typeof FBX==="undefined" || !FBX || !FBX.ready) return;
+  /* 휴지통 목록을 아직 못 받았으면 휴지통 제품의 사진까지 '안 쓰는 사진'으로 보이므로 정리하지 않는다. */
+  if(typeof ENH==="undefined" || !ENH.trashReady) return;
   const used = new Set();
   PROD.forEach(p => { if(p.thumb) used.add(p.thumb); (p.versions||[]).forEach(v => (v.images||[]).forEach(im => used.add(im.id))); });
   if(typeof trashImageIds==="function") trashImageIds().forEach(id => used.add(id));
@@ -6638,6 +6650,7 @@ poSearch.addEventListener("input", debounce(() => { poState.q = poSearch.value; 
 document.getElementById("poExpandAll").addEventListener("click", () => setAllPoCats(true));
 document.getElementById("poCollapseAll").addEventListener("click", () => setAllPoCats(false));
 document.getElementById("poAddItem").addEventListener("click", () => {
+  if(blockIfOtherEdit("phone")) return;
   loadPhone();
   const cat = poState.cat !== "ALL" && poState.cat !== PO_PROMO ? poState.cat : "기타";
   const id = newId("ph");
@@ -6700,6 +6713,7 @@ poList.addEventListener("click", async e => {
   if(editBtn){
     const id=editBtn.dataset.poEdit, turningOn=poState.editing!==id, prevId=poState.editing;
     if(turningOn && typeof isRemoteEditing==="function" && isRemoteEditing("phone",id)){showToast("다른 접속자가 이 전화주문 상품을 수정 중입니다. 잠시 후 다시 시도해주세요.");return;}
+    if(turningOn && blockIfOtherEdit("phone")) return;
     if(poState.editing && typeof clearActiveEdit==="function") await clearActiveEdit("phone",poState.editing);
     if(turningOn && typeof setActiveEdit==="function"){
       const locked=await setActiveEdit("phone",id);
@@ -7007,6 +7021,14 @@ function loadPresenceTree(tree){
   for(const kind of ["faq","product","phone"]){for(const [id,clients] of Object.entries((tree&&tree[kind])||{})){const m=new Map();for(const [cid,v] of Object.entries(clients||{})){const row=v||{};if(cid!==FBX.clientId&&now-(Number(row.at)||0)<90000)m.set(cid,{client:cid,at:Number(row.at)||0});}if(m.size)remoteEditors[kind].set(id,m);}}
   refreshPresenceUI();
 }
+/* 수정 잠금은 한 번에 하나뿐이다. 다른 편집 창이 열린 채로 새 편집을 시작하면 앞의 잠금이 풀려 남이 같은 항목을 함께 고치게 되므로 먼저 끝내게 한다. */
+function otherEditOpen(kind){
+  if(kind!=="phone"&&poState.editing)return "전화주문 상품";
+  if(kind!=="product"&&pmEditing)return "제품정보";
+  if(kind!=="faq"&&editId&&faqForm.classList.contains("on"))return "FAQ";
+  return "";
+}
+function blockIfOtherEdit(kind){const o=otherEditOpen(kind);if(o)showToast(`고치고 있는 ${o}을(를) 먼저 완료하거나 닫아 주세요.`);return !!o;}
 async function setActiveEdit(kind,id){
   if(!kind||!id)return false;
   if(activeEdit&&activeEdit.kind===kind&&activeEdit.id===id)return true;
@@ -7219,7 +7241,9 @@ function applyRemoteChild(kind,id,raw,removed,force){
   const arr=kindArray(kind);
   const idx=arr.findIndex((x,i)=>kindId(kind,x,i)===id);
   /* 아직 훑지 않은(0.9초 안의) 입력도 보낼 것으로 친다: 서버 기준값과 내용이 다르면 수정 중이다 */
-  const pendingAt=localDirty[kind].get(id)||(idx>-1&&cloudBase[kind].has(id)&&itemSig(arr[idx],cloudOrder[kind].get(id))!==cloudBase[kind].get(id)?serverNow():0);
+  /* 앞 항목을 지워 순서만 밀린 것은 '내가 고친 것'이 아니다: 내용이 다를 때만 보낼 변경으로 친다(아니면 남의 수정·삭제를 내 옛 내용으로 되돌린다) */
+  const contentDirty=idx<0||!cloudBase[kind].has(id)||sigData(itemSig(arr[idx],0))!==sigData(cloudBase[kind].get(id));
+  const pendingAt=!contentDirty?0:localDirty[kind].get(id)||(idx>-1&&cloudBase[kind].has(id)&&itemSig(arr[idx],cloudOrder[kind].get(id))!==cloudBase[kind].get(id)?serverNow():0);
 
   if(removed){
     /* 로컬에서 아직 전송하지 않은 같은 항목 수정이 있으면 원격 삭제로 입력 중 내용을 날리지 않는다. */
@@ -8202,7 +8226,7 @@ function xtWrite(updates){
   XT.cloud.inflight++; xtCloudState(fb.connected ? "" : "offline");
   return fb.api.update(fb.api.ref(fb.db, XT_NODE), updates).then(() => {
     XT.cloud.inflight = Math.max(0, XT.cloud.inflight - 1);
-    if(XT.cloud.state !== "denied") xtCloudState("");
+    xtCloudState(XT.cloud.readDenied ? "denied" : "");   /* 쓰기 한 번 실패한 뒤 다시 저장되면 빨간 안내를 내린다(읽기 권한이 막힌 경우만 남긴다) */
     return true;
   }).catch(err => {
     XT.cloud.inflight = Math.max(0, XT.cloud.inflight - 1);
@@ -8231,7 +8255,7 @@ function xtSub(path, fn){
   const unsub = fb.api.onValue(fb.api.ref(fb.db, XT_NODE + "/" + path), snap => { if(gen === XT.cloud.gen) fn(snap.val()); }, err => {
     if(gen !== XT.cloud.gen) return;
     console.error("extraTools read failed", path, err);
-    xtCloudState("denied");
+    XT.cloud.readDenied = true; xtCloudState("denied");
   });
   XT.cloud.unsubs.push(unsub);
   return unsub;
@@ -8278,7 +8302,8 @@ function xtCloudStart(){
 }
 /* 로그아웃·연결 해제 때: 구독을 끊고 화면의 데이터도 비운다(다른 사람이 같은 기기를 쓸 때를 대비). */
 function xtCloudStop(clearView){
-  XT.cloud.gen++;
+  try{ xtMemoFlush(); }catch(e){}   /* 로그아웃 직전 0.6초 안에 친 메모도 연결이 끊기기 전에 보낸다 */
+  XT.cloud.gen++; XT.cloud.readDenied = false;
   XT.cloud.unsubs.splice(0).forEach(fn => { try{ fn(); }catch(e){} });
   XT.cloud.on = false; XT.cloud.calcUnsub = null; XT.cloud.dataUnsubs = []; XT.cloud.devLoaded = false; XT.cloud.alarmsRaw = null;
   clearTimeout(XT.cloud.uiTimer); XT.cloud.uiTimer = null;
@@ -8287,6 +8312,9 @@ function xtCloudStop(clearView){
   clearTimeout(XT.memoTimer); XT.memoTimer = null;
   XT.memos = []; XT.memoCloudIds = new Set(); XT.snips = []; XT.todos = []; XT.hols = {}; XT.alarms = []; XT.calcHist = []; XT.recent = [];
   XT.cloud.pending = {};
+  /* 같은 PC에서 다음 사람이 로그인할 때 앞 사람의 글자·계산·스톱워치·알람이 보이지 않게 */
+  xtDismissAlert(); XT.firedIds.clear(); XT.sw = {run:false, start:0, acc:0}; xtSetUndo(null);
+  for(const id of ["xtText","xtCalcIn"]){ const el = xtEl(id); if(el) el.value = ""; }
   if(XT.panel){
     if(XT.memoId){ XT.memoId = null; xtMemoShow("list"); }
     if(XT.snipEditId !== null){ XT.snipEditId = null; xtSnipShow("list"); }
@@ -9266,13 +9294,20 @@ function xtTodoAdd(){
   xtToast("할 일을 추가했습니다." + alarmMsg);
   ti.focus({preventScroll:true});
 }
+/* 지웠던 할 일 알림을 되살린다(아직 시각이 지나지 않은 것만) */
+function xtAlarmsRestore(list, up){
+  const now = Date.now(), back = (list || []).filter(a => a.end > now + 5000 && !XT.alarms.some(x => x.id === a.id));
+  back.forEach(a => { XT.alarms.push(a); up["alarms/" + a.id] = {owner:XT.cloud.device || xtDeviceId(), label:a.label, min:a.min, end:a.end, todo:a.todo}; });
+  if(back.length){ xtEnsureTick(); xtRenderAlarms(); }
+}
 function xtTodoToggle(id){
   const t = XT.todos.find(x => x.id === id); if(!t) return;
   t.done = !t.done; t.doneAt = t.done ? Date.now() : 0;
   /* 일부 필드만 쓰면, 다른 곳에서 막 지운 할 일이 빈 껍데기로 남을 수 있어 항목 전체를 쓴다. */
   const up = {[xtDevPath("todos", id)]: {text:t.text, done:t.done, due:t.due || null, created:t.created || Date.now(), doneAt:t.done ? t.doneAt : null}};
-  if(t.done) XT.alarms.filter(a => a.todo === id).forEach(a => { up["alarms/" + a.id] = null; });   /* 끝낸 할 일의 알림은 함께 지운다 */
+  if(t.done){ t._alarms = XT.alarms.filter(a => a.todo === id); t._alarms.forEach(a => { up["alarms/" + a.id] = null; }); }   /* 끝낸 할 일의 알림은 함께 지운다 */
   if(t.done) XT.alarms = XT.alarms.filter(a => a.todo !== id);
+  else if(t._alarms){ xtAlarmsRestore(t._alarms, up); t._alarms = null; }   /* 완료를 다시 풀면 알림도 돌려 놓는다 */
   void xtWrite(up);
   xtRenderTodos(); xtRenderAlarms(); xtTick();
 }
@@ -9284,7 +9319,7 @@ function xtTodoDelete(id){
   const up = {[xtDevPath("todos", id)]: null}; alarms.forEach(a => { up["alarms/" + a.id] = null; });
   void xtWrite(up);
   xtRenderTodos(); xtRenderAlarms(); xtTick();
-  xtUndo("할 일을 삭제했습니다.", () => { XT.todos.push(copy); xtRenderTodos(); void xtWrite({[xtDevPath("todos", copy.id)]: {text:copy.text, done:copy.done, due:copy.due || null, created:copy.created, doneAt:copy.doneAt || null}}); });
+  xtUndo("할 일을 삭제했습니다.", () => { XT.todos.push(copy); xtRenderTodos(); const up = {[xtDevPath("todos", copy.id)]: {text:copy.text, done:copy.done, due:copy.due || null, created:copy.created, doneAt:copy.doneAt || null}}; xtAlarmsRestore(alarms, up); void xtWrite(up); });
 }
 function xtTodoClearDone(btn){
   const done = XT.todos.filter(t => t.done); if(!done.length) return;
@@ -9641,7 +9676,7 @@ xtInit();
 const TRASH_DAYS = 30;
 const ENH = {
   gen:0, unsubs:[],
-  trash:new Map(), trashReady:false, trashFilter:"all",
+  trash:new Map(), trashReady:false, restoring:new Set(), trashFilter:"all",
   stats:{zero:{}, copies:{}}, zeroTimer:null, zeroSeen:new Set(), zeroTrimAt:0,
   prefsReady:false, prefsTimer:null, prefsPending:false, prefsWasSynced:false,
   migDone:null, migBusy:false,
@@ -9743,6 +9778,7 @@ function trashApply(v){
     if(!enhKeyOk(id) || !e || !ENH_KIND_LABEL[e.kind] || !e.data) continue;
     const at = Number(e.deletedAt) || 0;
     if(at && at < limit){ expired[id] = null; if(e.kind === "product") purgedProduct = true; continue; }
+    if(ENH.restoring.has(id)) continue;   /* 복구 중(서버 반영 대기)인 칸은 목록에 다시 띄우지 않는다 */
     next.set(id, {...e, id});
   }
   ENH.trash = next; ENH.trashReady = true;
@@ -9792,9 +9828,20 @@ function trashRestore(id){
   const key = e.kind === "faq" ? "_id" : "id";
   if(data[key] && arr.some((x,i) => kindId(e.kind, x, i) === data[key])){ showToast("같은 항목이 이미 목록에 있어 복구하지 않았습니다."); return; }
   auditPush(data, "복구", null, e.kind === "faq" ? 0 : 80);
-  arr.splice(Math.max(0, Math.min(Number(e.order) || 0, arr.length)), 0, data);
+  const at = Math.max(0, Math.min(Number(e.order) || 0, arr.length));
+  arr.splice(at, 0, data);
   ENH.trash.delete(id);
-  void enhSet(ENH_PATH.trash + "/" + id, null);
+  /* 휴지통 칸은 복구한 항목이 서버에 올라간 뒤에 지운다: 그 사이 다른 PC가 사진 정리를 돌려도 이 항목 사진을 '안 쓰는 사진'으로 보지 않게(최대 20초 기다림) */
+  const itemId = kindId(e.kind, data, at);
+  ENH.restoring.add(id);
+  void (async () => {
+    const t0 = Date.now();
+    await new Promise(r => setTimeout(r, 300));
+    try{ scanLocalDirty(); }catch(_){}
+    while(localDirty[e.kind] && localDirty[e.kind].has(itemId) && Date.now() - t0 < 20000) await new Promise(r => setTimeout(r, 400));
+    await enhSet(ENH_PATH.trash + "/" + id, null);
+    ENH.restoring.delete(id);
+  })();
   hideUndoToast();   /* 지울 때 띄운 되돌리기로 같은 항목이 한 번 더 들어가지 않게 한다. */
   if(e.kind === "faq"){ renderCats(); render(); renderHits(); renderKeys(); }
   else if(e.kind === "product"){ if(catModal.classList.contains("on")) renderCatList(); }
@@ -10837,6 +10884,7 @@ function matchQuery(it,q,qd){
   /* 연락처·주문번호는 하이픈 없이 숫자만 넣어도 찾는다(4자리 이상). */
   return qd.length>=4&&qd===q.replace(/[-\s]/g,"")&&(digitsOf(it.phone).includes(qd)||digitsOf(it.orderNo).includes(qd));
 }
+const KO_CMP=new Intl.Collator("ko").compare;   /* localeCompare보다 여러 배 빠르다(5천 건 정렬) */
 function filtered(ignoreCat){
   const f=S.filter,q=f.q.trim().toLowerCase(),qd=digitsOf(q);
   const arr=[...items.values()].filter(it=>{
@@ -10848,18 +10896,21 @@ function filtered(ignoreCat){
     /* 처리 상태는 쓰지 않는다(처리완료 건만 등록). 예전에 저장한 보기에 상태·장기 미처리 조건이 남아 있어도 무시한다. */
     if(f.assignee&&(f.assignee==="(미지정)"?!!it.assignee:it.assignee!==f.assignee))return false;
     if(f.major&&!it.major)return false;
+    if(f.expiry&&String(it.expiry||"").trim()!==f.expiry)return false;   /* 대시보드 소비기한 막대: 막대가 센 것과 똑같이 */
+    if(f.qual&&!/품질/.test(it.catL||""))return false;
     if(f.from&&(it.receivedAt||"")<f.from)return false;
     if(f.to&&(it.receivedAt||"")>f.to)return false;
     if(q&&!matchQuery(it,q,qd))return false;
     if(window.TK&&!TK.pass("voc",it,vocVal))return false;   /* 열 머리 메뉴 필터 */
     return true;
   });
+  if(ignoreCat)return arr;   /* 탭 건수만 센다: 정렬할 필요 없음 */
   const {key,dir}=S.sort,val=it=>key==="products"?(it.products[0]||""):key==="photos"?photosOf(it).length:key==="major"?(it.major?1:0):key==="code"?(it.no||0):key==="status"?STATUSES.indexOf(getStatus(it)):it[key];
   arr.sort((a,b)=>{
     const x=val(a),y=val(b);
     const ex=x==null||x==="",ey=y==null||y==="";
     if(ex!==ey)return ex?1:-1;
-    const c=typeof x==="number"&&typeof y==="number"?x-y:String(x||"").localeCompare(String(y||""),"ko");
+    const c=typeof x==="number"&&typeof y==="number"?x-y:KO_CMP(String(x||""),String(y||""));
     return c?c*dir:(b.no||0)-(a.no||0);
   });
   return arr;
@@ -10871,7 +10922,7 @@ const COLS=[["code","VOC번호"],["receivedAt","접수일"],["products","상품�
 /* 열 머리 메뉴(정렬·필터)에 쓰는 칸 값. 열 번호는 표 순서(0=선택 칸). */
 const vocVal=(it,i)=>{const k=(COLS[i-1]||[])[0];return k==="products"?(it.products||[]).join(", "):k?(it[k]??""):"";};
 function viewList(){
-  const nf=["channel","product","fault","resolution","assignee","from","to","major"].filter(k=>S.filter[k]).length;   /* 걸린 필터가 있으면 필터 줄을 펼친 채로 */
+  const nf=["channel","product","fault","resolution","assignee","from","to","major","expiry"].filter(k=>S.filter[k]).length;   /* 걸린 필터가 있으면 필터 줄을 펼친 채로 */
   const f=S.filter,sel=(k,label,list)=>{const opts=f[k]&&!list.includes(f[k])?[...list,f[k]]:list;return `<select class="v-filter${f[k]?" set":""}" id="vF_${k}" data-filter="${k}" aria-label="${label}"><option value="">${label}</option>${opts.map(o=>`<option value="${esc(o)}"${f[k]===o?" selected":""}>${esc(o)}</option>`).join("")}</select>`;};
   return `<div class="v-page v-list-page v-wide">
   <div class="v-title-row"><h1 class="v-title">VOC관리대장</h1><span class="v-spacer"></span>
@@ -10883,7 +10934,7 @@ function viewList(){
   <div class="v-filters${nf?" open":""}"><button type="button" class="v-link v-ftog" data-act="ftog" aria-expanded="${!!nf}">${ic("filter")}필터${nf?` <b>${nf}</b>`:""}</button>${sel("channel","판매채널",options.channels)}${sel("product","상품명",options.products)}${sel("fault","귀책구분",options.faults)}${sel("resolution","처리방법",options.resolutions)}
     ${sel("assignee","담당자",[...options.assignees,"(미지정)"])}
     <input class="v-filter${f.from?" set":""}" id="vF_from" data-filter="from" type="date" value="${esc(f.from)}" aria-label="접수일 시작"><span class="v-save">~</span><input class="v-filter${f.to?" set":""}" id="vF_to" data-filter="to" type="date" value="${esc(f.to)}" aria-label="접수일 끝">
-    <label class="v-check"><input type="checkbox" id="vF_major" data-filter="major"${f.major?" checked":""}>중대 클레임만</label>
+    <label class="v-check"><input type="checkbox" id="vF_major" data-filter="major"${f.major?" checked":""}>중대 클레임만</label>${f.expiry?`<span class="v-pill t-blue" title="대시보드 소비기한 막대에서 건 조건입니다. 필터 초기화로 풉니다">소비기한 ${esc(fmtDate(f.expiry))}${f.qual?" · 품질":""}</span>`:""}
     <button class="v-link" data-act="reset">필터 초기화</button></div>
   <div id="vListBody"></div></div>`;
 }
@@ -11594,6 +11645,8 @@ function parseRows(rows,head,since){
     const cat=options.cats.find(c=>c.name===catL);
     if(!catL)errs.push("대분류 누락");else if(!cat&&!ok([],catL,"catL"))errs.push(`없는 대분류 '${catL}'`);else it.catL=catL;
     if(catS){if((cat&&cat.subs.includes(catS))||(ex&&ex.catL===catL&&ex.catS===catS))it.catS=catS;else if(it.catL)errs.push(`'${catL}'에 없는 소분류 '${catS}'`);}
+    /* 소분류 열을 지운 파일로 대분류만 바꾸면, 새 대분류에 없는 옛 소분류는 비운다(상세 화면과 같은 규칙) */
+    else if(!has("클레임유형(소분류)")&&ex&&ex.catS&&it.catL&&it.catL!==ex.catL&&!(cat&&cat.subs.includes(ex.catS)))it.catS=null;
     const ch=get("판매채널");if(ch){if(ok(options.channels,ch,"channel"))it.channel=ch;else errs.push(`없는 판매채널 '${ch}'`);}
     const prods=String(get("상품명")||"").split(",").map(s=>s.trim()).filter(Boolean);
     prods.forEach(p=>{if(!ok(options.products,p,"products"))errs.push(`없는 상품명 '${p}'`);});it.products=[...new Set(prods)];
@@ -11621,6 +11674,7 @@ function parseRows(rows,head,since){
       if(f==="major"){if(nv!==!!ex.major)changes[f]=nv;return;}
       if(!same(nv,ex[f]))changes[f]=nv;
     });
+    if(it.catS===null&&ex.catS)changes.catS=null;
     if(!Object.keys(changes).length)same_++;
     else if(since&&(+ex.updatedAt||0)>since)stale.push(ex.code||String(r));   /* 파일을 내보낸 뒤 누가 고친 건 */
     else updates.push({id:ex.id,code:ex.code,r,changes});
@@ -11848,7 +11902,7 @@ function act(a,v,el){
     case "board-group":S.board.group=v;S.boardMore.clear();S.enter=true;render(true);break;
     case "board-range":{const r=boardRange(v);S.board.preset=v;S.board.from=r.from;S.board.to=r.to;S.boardMore.clear();S.enter=true;render(true);break;}
     case "period":{const sn=window.DBM&&DBM.snapDash(main);S.period=v;S.enter=!sn;render(true);if(sn)DBM.retargetDash(main,sn);break;}
-    case "dash-filter":{const r=dashRange(),k=el.dataset.k;if(window.TK)TK.clearFilters("voc");resetFilter();if(k==="expiry")S.filter.q=v;else if(k==="pexp"){S.filter.q=v;if(el.dataset.p)S.filter.product=el.dataset.p;}else S.filter[k]=v;S.filter.from=r.from;S.filter.to=r.to;go("list");break;}
+    case "dash-filter":{const r=dashRange(),k=el.dataset.k;if(window.TK)TK.clearFilters("voc");resetFilter();if(k==="expiry"||k==="pexp"){S.filter.expiry=v;S.filter.qual=catNames().some(n=>/품질/.test(n));if(k==="pexp"&&el.dataset.p)S.filter.product=el.dataset.p==="상품 미입력"?NOPROD:el.dataset.p;}else S.filter[k]=v;S.filter.from=r.from;S.filter.to=r.to;go("list");break;}
     case "pick":document.getElementById("vFile").click();break;
     case "photo":openLight(v);break;
     case "photo-del":deletePhoto(S.openId,v);break;
@@ -12364,6 +12418,7 @@ function analyze(text){
      반품일+반품번호+상품명, 또는 반품일+반품운송장+상품명이 같은 기존 줄이 있으면 새 줄로 넣지 않는다. */
   const sk=(d,a,p)=>a&&p?d+"|"+tidy(a)+"|"+tidy(p):"",byKey=new Map(),usedIds=new Set();
   for(const [id,x] of items)for(const k of new Set([sk(x.date,x.no,x.product),sk(x.date,x.retTrack,x.product)]))if(k)(byKey.get(k)||byKey.set(k,[]).get(k)).push(id);
+  const ok=[];
   rows.slice(hasHead?1:0).forEach((r,ix)=>{
     const n=ix+1+(hasHead?1:0),get=f=>col[f]>=0?(r[col[f]]||""):"";
     const date=isoDate(get("date")),product=get("product");
@@ -12377,9 +12432,13 @@ function analyze(text){
     const key=[date,it.no,it.orderNo,it.retTrack,product,it.qty].join("|"),occ=(seen.get(key)||0)+1;seen.set(key,occ);
     it.id="r"+date.replace(/-/g,"")+"_"+hash(key+"|"+occ);
     const on=noOrder(it).orderNo;if(on)it.orderNo=on;else delete it.orderNo;
-    let ex=items.get(it.id);
-    if(ex)usedIds.add(it.id);
-    else{const id=[sk(date,it.no,product),sk(date,it.retTrack,product)].filter(Boolean).flatMap(k=>byKey.get(k)||[]).find(x=>!usedIds.has(x));if(id){ex=items.get(id);it.id=id;usedIds.add(id);}}
+    ok.push(it);
+  });
+  /* 두 번 훑는다: ID가 정확히 같은 줄을 먼저 다 짝지은 뒤에 비슷한 줄을 찾는다(위쪽 새 줄이 아래쪽 기존 줄의 자리를 가로채지 않게) */
+  const exact=ok.map(it=>{const ex=items.get(it.id);if(ex)usedIds.add(it.id);return ex;});
+  ok.forEach((it,i)=>{
+    let ex=exact[i];
+    if(!ex){const id=[sk(it.date,it.no,it.product),sk(it.date,it.retTrack,it.product)].filter(Boolean).flatMap(k=>byKey.get(k)||[]).find(x=>!usedIds.has(x));if(id){ex=items.get(id);it.id=id;usedIds.add(id);}}
     if(!ex)out.fresh.push(it);else if(it.result&&!ex.result)out.fill.push(it);else out.dup++;
   });
   return out;
@@ -12749,7 +12808,7 @@ let ver=0,gVer=-1,gVoc=null,gCons=null,gDay="",gMemo=[],searchT=0,baseMemo=null,
 /* 묶음의 순서·포함 여부를 정하는 값 전부: 기본 정렬 키, 화면에 띄우는지, 지금 조건(검색·필터·열 머리 필터)에 맞는지, 열 머리로 고른 정렬 칸 값 */
 const sortSig=g=>{const so=window.TK?(JSON.parse(TK.stateKey("returns"))[1]||null):null;
   return [g.date,g.seller,g.memo.length,g.no,g.done||g.date>=TODO_FROM,matches(g),so?retVal(g,so.i):""].join("\u0001");};
-const keyOf=it=>[it.date,it.no,it.retTrack].join("|");
+const keyOf=it=>it.no||it.retTrack?[it.date,it.no,it.retTrack].join("|"):"id|"+it.id;   /* 반품번호·운송장이 둘 다 비면 다른 고객끼리 묶이지 않게 줄마다 따로 */
 function calc(g){
   const L=g.lines;for(const l of L)l._n=nos(l.result);   /* 처리결과 필터 건수를 셀 때 매번 띄어쓰기를 지우지 않게 */
   g.done=L.every(l=>isDone(l.result));g.pending=!g.done&&L.some(l=>l.result);g.seller=L[0].seller||"";g.courier=L[0].courier||"";
@@ -13565,13 +13624,24 @@ const S={raw:"",file:null,ref:todayIso(),sel:"brain90",ord:"",cProd:"",cMode:"ov
 window.crmReset=()=>Object.assign(S,{raw:"",file:null,ref:todayIso(),sel:"brain90",ord:"",cProd:"",cMode:"over",cDays:90,parsed:null});
 function start(){
   const F=fb();if(!F||unsub)return;
-  const u1=F.api.onValue(cref("lists"),s=>{lists=s.val()||{};loaded=true;err="";draw();drawDetailIfGone();},e=>{console.error("crm",e);err="서버 권한을 확인해주세요. Firebase Realtime Database 규칙에서 webiomCs/v1/crm 경로의 읽기·쓰기를 허용해야 합니다.";loaded=true;draw();});
+  const u1=F.api.onValue(cref("lists"),s=>{lists=s.val()||{};loaded=true;err="";draw();drawDetailIfGone();moveTargets();},e=>{console.error("crm",e);err="서버 권한을 확인해주세요. Firebase Realtime Database 규칙에서 webiomCs/v1/crm 경로의 읽기·쓰기를 허용해야 합니다.";loaded=true;draw();});
   const u2=F.api.onValue(cref("templates"),s=>{tpls=s.val()||{};drawTplModal();},e=>console.error("crm tpl",e));
   unsub=()=>{u1();u2();};
   F.unsubs.push(()=>{if(unsub)unsub();unsub=null;lists={};tpls={};loaded=false;close();});
 }
 /* 예전에 phones/names만 저장한 목록도 같은 모양으로 읽는다. */
-const targetsOf=l=>Array.isArray(l.targets)?l.targets:(l.phones||[]).map((p,i)=>({p,n:(l.names||[])[i]||""}));
+/* 발송 대상(수천 명)은 crm/targets/<id>에 따로 두고 상세를 열 때만 받는다(CRM 화면을 열 때마다 모든 목록의 대상을 받지 않게). */
+const TG=new Map();
+const targetsOf=(l,id)=>Array.isArray(l.targets)?l.targets:TG.get(id)||(l.phones||[]).map((p,i)=>({p,n:(l.names||[])[i]||""}));
+/* 예전 목록은 대상이 목록 안에 들어 있다: 한 번 따로 옮긴다(한 번의 묶음 쓰기라 중간에 끊겨도 반쪽이 되지 않는다) */
+let tgMoved=false;
+function moveTargets(){
+  if(tgMoved||!loaded)return;tgMoved=true;
+  const up={};
+  for(const [id,l] of Object.entries(lists)){if(!l||!Array.isArray(l.targets))continue;
+    up["targets/"+id]=l.targets;up["lists/"+id+"/targets"]=null;up["lists/"+id+"/phones"]=null;up["lists/"+id+"/names"]=null;up["lists/"+id+"/hasT"]=true;if(!l.count)up["lists/"+id+"/count"]=l.targets.length;TG.set(id,l.targets);}
+  if(Object.keys(up).length)FBX.api.update(cref(),up).catch(e=>{console.error("crm targets move",e);tgMoved=false;});
+}
 
 /* ---------- 화면 ---------- */
 function build(){
@@ -13684,8 +13754,8 @@ async function extract(){
   const name=await uiPrompt(`CRM 이름\n${num(list.length)}명을 CRM 1건으로 저장합니다.`,{value:`${S.ref.slice(5).replace("-","/")} ${s.grp} ${s.name}`,max:80});
   if(name==null||!name.trim())return;
   const targets=list.map(toT);
-  const row={name:name.trim(),seg:`${s.grp} · ${s.name}`,ref:S.ref,extractedAt:todayIso(),sentAt:todayIso(),count:targets.length,targets,phones:targets.map(t=>t.p),createdAt:F.api.serverTimestamp(),createdBy:who()};
-  try{const id="l"+uid();await F.api.set(cref("lists/"+id),row);toast(`CRM '${row.name}' ${num(targets.length)}명을 저장했습니다.`);closeSeg();openDetail(id);}
+  const row={name:name.trim(),seg:`${s.grp} · ${s.name}`,ref:S.ref,extractedAt:todayIso(),sentAt:todayIso(),count:targets.length,hasT:true,createdAt:F.api.serverTimestamp(),createdBy:who()};
+  try{const id="l"+uid();TG.set(id,targets);await F.api.update(cref(),{["lists/"+id]:row,["targets/"+id]:targets});toast(`CRM '${row.name}' ${num(targets.length)}명을 저장했습니다.`);closeSeg();openDetail(id);}
   catch(e){console.error(e);toast("저장하지 못했습니다. 서버 권한을 확인해 주세요.");}
 }
 /* 파일 불러오기: CRM 상담이력 zip(안에 xlsx), xlsx, csv를 첫 시트 표로 읽는다. 날짜 칸은 YYYY-MM-DD HH:MM으로 바꿔 둔다. */
@@ -13705,7 +13775,7 @@ function pickFile(cb){const f=document.createElement("input");f.type="file";f.ac
 async function exportDetail(){
   const l=lists[detId];if(!l)return;
   try{const X=await loadX(),bought=detConv?detConv.phones:new Set(l.conv&&l.conv.phones||[]),ref=l.ref||todayIso(),amt=convAmt(l);
-    const ts=sortRows(targetsOf(l),tGet(ref,bought,amt),SORT.det);
+    const ts=sortRows(targetsOf(l,detId),tGet(ref,bought,amt),SORT.det);
     const aoa=[["고객명","휴대폰","마지막 구매일","경과일","구매 횟수","구매 상품","전화주문 구매","전화주문 금액"],
       ...ts.map(t=>[t.n||"",fmtPhone(t.p),t.l||"",t.l?daysBetween(t.l,ref):"",t.o||0,t.pr||"",bought.has(t.p)?"구매":"",amt.has(t.p)?amt.get(t.p):""])];
     const ws=X.utils.aoa_to_sheet(aoa);ws["!cols"]=[{wch:10},{wch:15},{wch:12},{wch:7},{wch:9},{wch:40},{wch:12},{wch:13}];
@@ -13723,15 +13793,20 @@ const fbKeys=o=>{const r={};for(const[k,v]of Object.entries(o)){const c=String(k
 console.assert(JSON.stringify(fbKeys({"[1+1] A.5g":1,"[1+1] A_5g":2,B:3}))==='{"_1+1_ A_5g":3,"B":3}',"fbKeys 자가 점검 실패");
 /* 1인별 전화주문 금액(이번 전환 통계의 주문만). 매칭 중이면 그 결과, 아니면 저장된 값. */
 const convAmt=l=>new Map(Object.entries((detConv?detConv.amt:l.conv&&l.conv.amt)||{}).map(([k,v])=>[k,Number(v)||0]));
-function openDetail(id){
-  closeDetail();const l=lists[id];if(!l)return;detId=id;detConv=null;
+async function openDetail(id){
+  let l=lists[id];if(!l)return;
+  if(l.hasT&&!Array.isArray(l.targets)&&!TG.has(id)){
+    try{TG.set(id,(await FBX.api.get(cref("targets/"+id))).val()||[]);}catch(e){console.error(e);toast("발송 대상을 불러오지 못했습니다. 연결을 확인해 주세요.");return;}
+    l=lists[id];if(!l)return;
+  }
+  closeDetail();detId=id;detConv=null;
   const w=document.createElement("div");w.className="v-modal-wrap";w.id="cDetail";root.appendChild(w);drawDetail();
 }
 function closeDetail(){document.getElementById("cDetail")?.remove();detId=null;detConv=null;detFile=null;}
 function drawDetailIfGone(){if(detId&&!lists[detId])closeDetail();}
 function drawDetail(){
   const w=document.getElementById("cDetail"),l=lists[detId];if(!w||!l)return;
-  const c=detConv||l.conv,bought=detConv?detConv.phones:new Set(l.conv&&l.conv.phones||[]),amt=convAmt(l),ts=sortRows(targetsOf(l),tGet(l.ref||todayIso(),bought,amt),SORT.det);
+  const c=detConv||l.conv,bought=detConv?detConv.phones:new Set(l.conv&&l.conv.phones||[]),amt=convAmt(l),ts=sortRows(targetsOf(l,detId),tGet(l.ref||todayIso(),bought,amt),SORT.det);
   const mark=t=>bought.has(t.p)?`<span class="v-pill t-green">구매</span>`:"";
   w.innerHTML=`<div class="v-modal c-modal c-wide" role="dialog" aria-modal="true" aria-label="CRM 상세"><h2>${esc(l.name)}</h2>
   <p class="v-save">${esc(l.seg||"")} · 기준일 ${fmtDate(l.ref||"")} · 추출 ${fmtDate(l.extractedAt||"")} ${esc(l.createdBy||"")}</p>
@@ -13753,7 +13828,7 @@ function match(){
   const l=lists[detId];if(!l)return;
   const raw=root.querySelector("#vRaw").value,since=root.querySelector("#vSince").value,src=raw.trim()?raw:detFile&&detFile.rows;
   if(!src){toast("전화주문 파일을 불러오거나 Raw를 붙여넣으세요.");return;}
-  const r=convOf({phones:targetsOf(l).map(t=>t.p)},src,since);
+  const r=convOf({phones:targetsOf(l,detId).map(t=>t.p)},src,since);
   const prods=Object.entries(r.byProd).sort((a,b)=>b[1]-a[1]);
   detConv={...r,raw,file:raw.trim()?"":detFile?detFile.name:"",since,phones:new Set(r.buyerPhones),
     info:`대상이 아닌 번호 ${num(r.outside)}줄 · 발송일 전 주문 ${num(r.before)}줄 · 휴대폰 번호 없는 줄 ${num(r.skipped)}줄${r.notOrd?` · 주문이 아닌 상담 ${num(r.notOrd)}줄`:""}은 세지 않았습니다.${prods.length?` 상품별 구매자: ${prods.map(([p,n])=>`${esc(p)} <b>${num(n)}</b>명`).join(" · ")}`:""}`};
@@ -13768,7 +13843,7 @@ async function saveConv(){
 async function delList(){
   const l=lists[detId];if(!l)return;
   if(!(await uiConfirm(`CRM '${l.name}'(${num(l.count)}명)을 삭제할까요?\n발송 대상과 전환 통계가 함께 지워지고 되돌릴 수 없습니다.`,{ok:"영구 삭제",danger:true})))return;
-  try{await FBX.api.remove(cref("lists/"+detId));toast("삭제했습니다.");closeDetail();}catch(e){console.error(e);toast(failMsg("삭제하지 못했습니다.",e));}
+  try{const id=detId;await FBX.api.update(cref(),{["lists/"+id]:null,["targets/"+id]:null});TG.delete(id);toast("삭제했습니다.");closeDetail();}catch(e){console.error(e);toast(failMsg("삭제하지 못했습니다.",e));}
 }
 
 /* ---------- 템플릿 관리 ---------- */
@@ -13811,10 +13886,10 @@ function onClick(e){
     case "detail":openDetail(v);break;
     case "d-close":closeDetail();break;
     case "d-del":delList();break;
-    case "d-copy-phones":if(l)copy(targetsOf(l).map(t=>fmtPhone(t.p)).join("\n"));break;
+    case "d-copy-phones":if(l)copy(targetsOf(l,detId).map(t=>fmtPhone(t.p)).join("\n"));break;
     case "sort":toggleSort(el.dataset.t,el.dataset.k);el.dataset.t==="main"?draw():el.dataset.t==="det"?drawDetail():drawRes();break;
     case "d-xlsx":exportDetail();break;
-    case "d-copy-rows":if(l)copy(targetsOf(l).map(t=>`${t.n||""}\t${fmtPhone(t.p)}`).join("\n"));break;
+    case "d-copy-rows":if(l)copy(targetsOf(l,detId).map(t=>`${t.n||""}\t${fmtPhone(t.p)}`).join("\n"));break;
     case "v-match":match();break;
     case "v-file":pickFile(async f=>{const el=root.querySelector("#vFileInfo");if(el)el.textContent="불러오는 중…";try{detFile=await readTableFile(f);const ta=root.querySelector("#vRaw");if(ta)ta.value="";if(el)el.innerHTML=`<b>${esc(detFile.name)}</b> ${num(detFile.rows.length-1)}줄 · '매칭하기'를 누르세요`;root.querySelector("[data-act=v-match]")?.classList.add("primary");}catch(e){console.error(e);toast(e.message||"파일을 읽지 못했습니다.");if(el)el.textContent="";}});break;
     case "v-save":saveConv();break;
@@ -15013,6 +15088,7 @@ function toISO(s){
   s=String(s==null?"":s).trim();if(!s)return null;let m;
   if((m=s.match(/^(\d{4})(\d{2})(\d{2})(\s|$)/)))return m[1]+"-"+m[2]+"-"+m[3];
   if((m=s.match(/^(\d{4})\s*[-./]\s*(\d{1,2})\s*[-./]\s*(\d{1,2})/)))return m[1]+"-"+pad(+m[2])+"-"+pad(+m[3]);
+  if((m=s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2}|\d{4})(\s|$)/))){const y=m[3].length===2?2000+(+m[3]):+m[3];return y+"-"+pad(+m[1])+"-"+pad(+m[2]);}   /* 엑셀 영어 간단한 날짜 m/d/yy */
   if(/^\d{5}(\.\d+)?$/.test(s)){const d=new Date(Date.UTC(1899,11,30)+Math.floor(+s)*864e5);return d.toISOString().slice(0,10);}
   return null;
 }
@@ -15025,23 +15101,25 @@ const h53=s=>{let a=0xdeadbeef,b=0x41c6ce57;for(let i=0;i<s.length;i++){const c=
 const keyer=()=>{const seen={},old={};return c=>{const k=h53(c),o=fnv(c);seen[k]=(seen[k]||0)+1;old[o]=(old[o]||0)+1;return [k+"_"+seen[k],o+"_"+old[o]];};};
 console.assert(h53("a|1")!==h53("a|2")&&h53("x")===h53("x")&&/^h[0-9a-z]+$/.test(h53("x")),"dash key self-check");
 function findHead(rows,need){for(let i=0;i<Math.min(rows.length,8);i++){const h=rows[i].map(H);if(need.every(n=>h.includes(n)))return {i,col:n=>h.indexOf(H(n))};}return null;}
+/* 날짜 칸에 무언가 있는데 읽지 못한 줄 수(조용히 빠지지 않게 업로드 창에 보여 준다) */
+let ND=0;const dt=v=>{const d=toISO(v);if(!d&&String(v??"").trim())ND++;return d;};
 function detect(rows){
-  let f;
+  let f;ND=0;
   if((f=findHead(rows,["거래금액","TID","거래상태"]))){
     const c=f.col,di=c("거래일시")>=0?c("거래일시"):c("거래일"),out=[];
-    for(const r of rows.slice(f.i+1)){const d=toISO(r[di]),a=digits(r[c("거래금액")]);if(!d||a==null)continue;const t=[r[c("TID")],r[c("거래상태")],a].map(x=>String(x).trim()).join("|");out.push({k:h53(t),ok:fnv(t),d,a});}
+    for(const r of rows.slice(f.i+1)){const d=dt(r[di]),a=digits(r[c("거래금액")]);if(!d||a==null)continue;const t=[r[c("TID")],r[c("거래상태")],a].map(x=>String(x).trim()).join("|");out.push({k:h53(t),ok:fnv(t),d,a});}
     return {type:"pg",label:"카드 매출(이노페이)",rows:out};
   }
   if((f=findHead(rows,["상담시간","문의유형","유형","채널명"]))){
     const c=f.col,out=[];
     const ret=[rows[f.i]];
-    for(const r of rows.slice(f.i+1)){const d=toISO(r[c("상담시간")]);if(!d)continue;out.push({d,t:String(r[c("유형")]||"").trim(),q:String(r[c("문의유형")]||"").trim(),ch:String(r[c("채널명")]||"").trim(),p:String(r[c("상품명")]||"").trim()});if(H(r[c("문의유형")])==="반품문의")ret.push(r);}
+    for(const r of rows.slice(f.i+1)){const d=dt(r[c("상담시간")]);if(!d)continue;out.push({d,t:String(r[c("유형")]||"").trim(),q:String(r[c("문의유형")]||"").trim(),ch:String(r[c("채널명")]||"").trim(),p:String(r[c("상품명")]||"").trim()});if(H(r[c("문의유형")])==="반품문의")ret.push(r);}
     return {type:"crm",label:"상담내역",rows:out,ret};
   }
   if((f=findHead(rows,["통화시작시간","통화시간","상담원"]))){
     const c=f.col,out=[];let skip=0;
     for(const r of rows.slice(f.i+1)){
-      const d=toISO(r[c("통화시작시간")]),t=String(r[c("통화시간")]||"").trim(),p=t.split(":").map(x=>+x||0),sec=p.length===3?p[0]*3600+p[1]*60+p[2]:p.length===2?p[0]*60+p[1]:0;
+      const d=dt(r[c("통화시작시간")]),t=String(r[c("통화시간")]||"").trim(),p=t.split(":").map(x=>+x||0),sec=p.length===3?p[0]*3600+p[1]*60+p[2]:p.length===2?p[0]*60+p[1]:0;
       if(!String(r[c("상담원")]||"").trim()&&!d&&!t)continue;
       if(!d||!t||sec<=0){skip++;continue;}   /* 엑셀 통합_PQ와 같이: 시작시간 없음·0초(수신거부·무응답)는 뺀다 */
       out.push({d,ag:String(r[c("상담원")]||"").trim()||"미지정",s:sec});
@@ -15053,7 +15131,7 @@ function detect(rows){
   const shipLike=r=>r.length>=9&&toISO(r[0])&&/주문$/.test(String(r[5]).trim())&&digits(r[8])!=null;
   if((f=findHead(rows,["배송일","주문구분","상품명","수량"]))||(rows.length&&rows.filter(shipLike).length>=rows.length*.6&&(f={i:-1,col:n=>SHIP_ORD.indexOf(n)}))){
     const c=f.col,K=keyer(),out=[];let other=0;
-    for(const r of rows.slice(f.i+1)){const d=toISO(r[c("배송일")]),q=(digits(r[c("수량")])||0)*(c("입수")>=0?(digits(r[c("입수")])||1):1),p=String(r[c("상품명")]||"").trim(),g=String(r[c("주문구분")]||"").trim();
+    for(const r of rows.slice(f.i+1)){const d=dt(r[c("배송일")]),q=(digits(r[c("수량")])||0)*(c("입수")>=0?(digits(r[c("입수")])||1):1),p=String(r[c("상품명")]||"").trim(),g=String(r[c("주문구분")]||"").trim();
       if(!d||!q||!p||!g)continue;if(g!=="일반주문"){other++;continue;}   /* 일반주문만 센다(사은품·임의주문은 뺌) */
       const [k,ok]=K([d,r[c("물류센터")]||"",r[c("판매처명")]||"",r[c("상품코드")]||"",p,g,q].join("|"));out.push({k,ok,d,g,p,q});}
     return {type:"ship",label:"출고량",rows:out,other};
@@ -15093,12 +15171,13 @@ let S=null,O=null,loading=null;
 /* IndexedDB 한 칸: 인자가 없으면 읽고, 있으면 쓴다. 실패하면 서버에서 받으면 되므로 조용히 넘어간다. */
 function dashCache(v){return new Promise(res=>{try{const q=indexedDB.open("webiomDash",1);q.onupgradeneeded=()=>q.result.createObjectStore("c");q.onerror=()=>res(null);
   q.onsuccess=()=>{try{const t=q.result.transaction("c",v?"readwrite":"readonly"),st=t.objectStore("c"),r=v?st.put(v,"data"):st.get("data");r.onsuccess=()=>res(v?true:r.result||null);r.onerror=()=>res(null);t.oncomplete=()=>q.result.close();}catch(e){res(null);}};}catch(e){res(null);}});}
+let loadedStamp=null;
 async function load(force){
-  if(loading)return loading;
+  if(loading){if(!force)return loading;try{await loading;}catch(_){}if(loading)return loading;}   /* 업로드 직후 다시 읽기는 진행 중이던(업로드 전) 읽기로 끝내지 않는다 */
   if(S&&O&&!force)return;
   loading=(async()=>{
     /* 매출·운영 자료는 수만 줄이라 로그인·새로고침마다 통째로 받으면 무겁다. 서버의 마지막 업로드 시각이 같으면 이 브라우저에 둔 사본을 쓴다. */
-    const stamp=(await api().get(ref("meta/updatedAt"))).val()||0,hit=stamp?await dashCache():null;
+    const stamp=(await api().get(ref("meta/updatedAt"))).val()||0,hit=stamp?await dashCache():null;loadedStamp=stamp;
     let sv,ov;
     if(hit&&hit.stamp===stamp){sv=hit.sv;ov=hit.ov;}
     else{const [s,o]=await Promise.all([api().get(ref("sales")),api().get(ref("ops"))]);sv=s.val()||{};ov=o.val()||{};if(stamp)void dashCache({stamp,sv,ov});}
@@ -15114,8 +15193,8 @@ async function load(force){
 let unMeta=null;
 function watchMeta(){
   if(unMeta||typeof api().onValue!=="function")return;
-  let first=true;
-  const off=api().onValue(ref("meta/updatedAt"),()=>{if(first){first=false;return;}if(busy||!S)return;load(true).then(()=>{if(shown()&&page)render();else homeSum();},e=>console.error(e));});
+  /* 처음 받은 알림도 버리지 않는다: 읽은 뒤 알림을 걸기 전 사이에 누가 올렸으면 그 시각이 다르다 */
+  const off=api().onValue(ref("meta/updatedAt"),snap=>{if((snap.val()||0)===loadedStamp)return;if(busy||!S)return;load(true).then(()=>{if(shown()&&page)render();else homeSum();},e=>console.error(e));});
   unMeta=()=>{off();unMeta=null;};
   FBX.unsubs.push(()=>{if(unMeta)unMeta();});
 }
@@ -15356,7 +15435,7 @@ function openUpload(){
   drop.addEventListener("dragover",e=>{e.preventDefault();drop.classList.add("on");});
   drop.addEventListener("dragleave",()=>drop.classList.remove("on"));
   drop.addEventListener("drop",e=>{e.preventDefault();drop.classList.remove("on");addFiles(e.dataTransfer.files);});
-  let tm=0;ta.addEventListener("input",()=>{clearTimeout(tm);tm=setTimeout(()=>{found=found.filter(f=>f.src!=="paste");const v=ta.value.trim();if(v){const r=detect(pasteRows(v));found.push(r?{...r,src:"paste",name:"붙여넣은 내용"}:{src:"paste",name:"붙여넣은 내용",bad:true});}showFound();},200);});
+  let tm=0;ta.addEventListener("input",()=>{clearTimeout(tm);tm=setTimeout(()=>{found=found.filter(f=>f.src!=="paste");const v=ta.value.trim();if(v){const r=detect(pasteRows(v));if(r)r.nd=ND;found.push(r?{...r,src:"paste",name:"붙여넣은 내용"}:{src:"paste",name:"붙여넣은 내용",bad:true});}showFound();},200);});
   w.addEventListener("click",e=>{if(e.target===w||e.target.closest("[data-u=close]"))closeUpload();else if(e.target.closest("[data-u=save]"))save();});
   w.addEventListener("keydown",e=>{if(e.key==="Escape"){e.stopPropagation();closeUpload();}});
   drop.focus();
@@ -15366,7 +15445,7 @@ async function addFiles(list){
   for(const f of list){
     try{
       const buf=await f.arrayBuffer(),parts=/\.zip$/i.test(f.name)?await unzip(buf):[{name:f.name,buf}];
-      for(const p of parts)for(const sh of await sheetRows(p.name,p.buf)){const r=detect(sh.rows);if(r)found.push({...r,src:"file",name:sh.name});else if(sh.rows.length>1)found.push({src:"file",name:sh.name,bad:true});}
+      for(const p of parts)for(const sh of await sheetRows(p.name,p.buf)){const r=detect(sh.rows);if(r)found.push({...r,nd:ND,src:"file",name:sh.name});else if(sh.rows.length>1)found.push({src:"file",name:sh.name,bad:true});}
     }catch(e){console.error(e);found.push({src:"file",name:f.name,bad:true,err:e.message});}
   }
   showFound();
@@ -15375,16 +15454,37 @@ function rangeOf(rows){const ds=rows.map(r=>r.d).sort();return ds.length?(ds[0]=
 function showFound(){
   const box=document.querySelector("#dpUp .dp-found");if(!box)return;
   box.innerHTML=found.map(f=>f.bad?`<div class="dp-f bad"><b>${esc(f.name)}</b><span>${esc(f.err||"어떤 자료인지 알아보지 못했습니다. 받은 파일 그대로인지 확인해 주세요.")}</span></div>`
-    :`<div class="dp-f"><b>${esc(f.label)}</b><span>${esc(f.name)} · ${num(f.rows.length)}건 · ${rangeOf(f.rows)}${f.type==="pg"||f.type==="bank"?" · 합계 "+won(f.rows.reduce((a,r)=>a+r.a,0)):""}${f.type==="call"&&f.skip?` · 연결 안 된 통화 ${num(f.skip)}건 제외`:""}${f.type==="crm"&&f.ret&&f.ret.length>1?` · 반품문의 ${num(f.ret.length-1)}건은 반품 관리 상담 RAW에도 넣음`:""}${f.type==="bank"&&f.other?` · 전화주문 아닌 ${num(f.other)}건 제외`:""}${f.type==="ship"&&f.other?` · 일반주문 아닌 ${num(f.other)}건 제외`:""}${f.type==="bank"&&f.skip?` · 입금날짜 없는 ${num(f.skip)}건 제외`:""}${f.type==="crm"||f.type==="call"?" · 이 날짜들은 새 자료로 바뀝니다":f.type==="bank"?" · 이 날짜들의 입금은 새 자료로 바뀝니다(여기 없는 같은 날 입금은 지워짐)":""}</span></div>`).join("");
+    :`<div class="dp-f"><b>${esc(f.label)}</b><span>${esc(f.name)} · ${num(f.rows.length)}건 · ${rangeOf(f.rows)}${f.type==="pg"||f.type==="bank"?" · 합계 "+won(f.rows.reduce((a,r)=>a+r.a,0)):""}${f.type==="call"&&f.skip?` · 연결 안 된 통화 ${num(f.skip)}건 제외`:""}${f.nd?` · 날짜를 읽지 못한 ${num(f.nd)}줄 제외(날짜 칸 서식을 확인해 주세요)`:""}${f.type==="crm"&&f.ret&&f.ret.length>1?` · 반품문의 ${num(f.ret.length-1)}건은 반품 관리 상담 RAW에도 넣음`:""}${f.type==="bank"&&f.other?` · 전화주문 아닌 ${num(f.other)}건 제외`:""}${f.type==="ship"&&f.other?` · 일반주문 아닌 ${num(f.other)}건 제외`:""}${f.type==="bank"&&f.skip?` · 입금날짜 없는 ${num(f.skip)}건 제외`:""}${f.type==="crm"||f.type==="call"?" · 이 날짜들은 새 자료로 바뀝니다":f.type==="bank"?" · 이 날짜들의 입금은 새 자료로 바뀝니다(여기 없는 같은 날 입금은 지워짐)":""}</span></div>`).join("");
   const ok=document.querySelector("#dpUp [data-u=save]");if(ok)ok.disabled=!found.some(f=>!f.bad&&f.rows.length);
 }
+/* 한 번에 올린 파일 중 같은 종류(상담·통화·입금)가 같은 날을 함께 담고 있으면 하나로 합친다(뒤 파일이 앞 파일의 그날을 통째로 덮지 않게).
+   상담·통화는 날마다 줄이 더 많은 파일 하나를 쓴다(겹친 날을 두 번 세지 않게). 입금은 키가 같으면 같은 줄이라 합친 뒤 키로 거른다. */
+function mergeFound(list){
+  const out=[],by={};
+  for(const f of list){
+    if(f.bad||!f.rows.length)continue;
+    if(!["crm","call","bank"].includes(f.type)){out.push(f);continue;}
+    (by[f.type]||(by[f.type]=[])).push(f);
+  }
+  for(const [type,fs] of Object.entries(by)){
+    if(fs.length===1){out.push(fs[0]);continue;}
+    let rows;
+    if(type==="bank"){const m=new Map();for(const f of fs)for(const r of f.rows)m.set(r.k,r);rows=[...m.values()];}
+    else{const best={};for(const f of fs){const per={};for(const r of f.rows)(per[r.d]||(per[r.d]=[])).push(r);for(const [d,rs] of Object.entries(per))if(!best[d]||rs.length>best[d].length)best[d]=rs;}rows=Object.values(best).flat();}
+    const ret=fs.some(f=>f.ret)?[fs.find(f=>f.ret).ret[0],...fs.flatMap(f=>f.ret?f.ret.slice(1):[])]:undefined;
+    out.push({...fs[0],name:fs.map(f=>f.name).join(", "),rows,ret,skip:fs.reduce((a,f)=>a+(f.skip||0),0),nd:fs.reduce((a,f)=>a+(f.nd||0),0)});
+  }
+  return out;
+}
+console.assert((()=>{const m=mergeFound([{type:"call",rows:[{d:"a",s:1},{d:"b",s:1}]},{type:"call",rows:[{d:"b",s:1},{d:"b",s:2},{d:"c",s:1}]},{type:"bank",rows:[{k:"x",d:"a"}]},{type:"bank",rows:[{k:"x",d:"a"},{k:"y",d:"a"}]}]);
+  const c=m.find(f=>f.type==="call"),k=m.find(f=>f.type==="bank");return c.rows.length===4&&k.rows.length===2;})(),"dash mergeFound self-check");
 async function save(){
   const ok=document.querySelector("#dpUp [data-u=save]");if(busy||!ok)return;busy=true;ok.disabled=true;ok.textContent="저장 중…";
   try{
-    const up={},done=[];
+    const up={},done=[],files=mergeFound(found);
     /* 상담·통화·입금은 파일에 든 날짜를 통째로 바꾼다. 하루치 일부만 담긴 파일이면 그날 건수가 줄어드니, 줄어드는 날이 있으면 먼저 묻는다. */
     const fewer=[];
-    for(const f of found){if(f.bad||!f.rows.length)continue;
+    for(const f of files){if(f.bad||!f.rows.length)continue;
       const path=f.type==="crm"?"ops/day":f.type==="call"?"ops/call":f.type==="bank"?"sales/tx/bank":"";if(!path)continue;
       const old=(await api().get(ref(path))).val()||{},was={},now={};
       for(const r of f.rows)now[r.d]=(now[r.d]||0)+1;
@@ -15392,7 +15492,7 @@ async function save(){
       else for(const d of Object.keys(now)){const g=old[d];if(g)was[d]=f.type==="call"?(+g.n||0):Object.values(g.t||{}).reduce((a,v)=>a+(+v||0),0);}
       for(const d of Object.keys(now).sort())if((was[d]||0)>now[d])fewer.push(`${f.label} ${d.replace(/-/g,".")}: ${num(was[d])}건 → ${num(now[d])}건`);}
     if(fewer.length&&!(await uiConfirm(`올린 파일로 바꾸면 건수가 줄어드는 날이 있습니다.\n${fewer.slice(0,8).join("\n")}${fewer.length>8?`\n외 ${fewer.length-8}일`:""}\n하루치 일부만 담긴 파일이 아닌지 확인해 주세요. 그래도 바꿀까요?`,{ok:"바꾸기"}))){ok.disabled=false;ok.textContent="저장";return;}
-    for(const f of found){
+    for(const f of files){
       if(f.bad||!f.rows.length)continue;
       if(f.type==="bank"){   /* 입금은 파일에 든 날짜를 통째로 바꾼다: 예전 키(입금확인·비고 포함)로 들어간 같은 입금이 남지 않게 */
         const ds=new Set(f.rows.map(r=>r.d)),nk=new Set(f.rows.map(r=>r.k)),old=(await api().get(ref("sales/tx/bank"))).val()||{};
@@ -15406,7 +15506,7 @@ async function save(){
     up["meta/updatedAt"]=api().serverTimestamp();up["meta/updatedBy"]=FBX.loginId||"";
     await api().update(ref(),up);
     /* 반품문의 상담은 반품 관리 상담 RAW에도(이미 있는 상담은 건너뜀). 실패해도 운영통계 저장은 그대로 두고 알린다. */
-    for(const f of found)if(!f.bad&&f.type==="crm"&&f.ret&&f.ret.length>1&&window.returnsAddConsult){
+    for(const f of files)if(!f.bad&&f.type==="crm"&&f.ret&&f.ret.length>1&&window.returnsAddConsult){
       try{const n=await window.returnsAddConsult(f.ret);done.push("반품 상담 RAW "+num(n)+"건 추가");}
       catch(e){console.error(e);done.push("반품 상담 RAW는 저장하지 못함("+(e.message||"권한·연결 확인")+")");}}
     closeUpload();if(typeof showToast==="function")showToast("저장했습니다: "+done.join(", "));
