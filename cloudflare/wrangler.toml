@@ -1,0 +1,25 @@
+name = "webiom-cs-db"
+main = "src/worker.js"
+compatibility_date = "2026-12-01"
+
+# 사이트 주소. 다른 곳에서 로그인·연결을 막는다. 여러 개면 쉼표로 구분.
+[vars]
+ALLOWED_ORIGINS = "https://hangyul219-prog.github.io,http://localhost:8080,http://127.0.0.1:8080"
+
+[[durable_objects.bindings]]
+name = "DB"
+class_name = "Database"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Database"]
+
+# 브라우저용 모듈(cfdb.client.js)을 문자열로 묶어 /cfdb.js 로 내보낸다.
+[[rules]]
+type = "Text"
+globs = ["**/*.client.js"]
+fallthrough = false
+
+# 비밀값(배포 전 한 번):
+#   npx wrangler secret put TOKEN_SECRET   (아무 긴 무작위 문자열)
+#   npx wrangler secret put ADMIN_KEY      (관리용 비밀번호: 계정 생성·데이터 가져오기)

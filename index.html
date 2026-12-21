@@ -6839,6 +6839,13 @@ const LOGIN_ID_RE = /^webiom([1-3]?)$/, LOGIN_MAIL_RE = /^webiom@webiom-cs([1-3]
 function firebaseEmailOf(id){ const m = LOGIN_ID_RE.exec(String(id||"").trim().toLowerCase()); return m ? `webiom@webiom-cs${m[1]}.firebaseapp.com` : ""; }
 function firebaseLoginIdOf(email){ const m = LOGIN_MAIL_RE.exec(String(email||"").trim().toLowerCase()); return m ? "webiom" + m[1] : ""; }
 const FIREBASE_SDK_VERSION = "11.0.2";
+/* 데이터·로그인 서버(Cloudflare Worker, cloudflare/ 폴더). Firebase와 같은 함수를 /cfdb.js 로 내려준다.
+   로컬 시험: 주소 뒤에 ?cfdb=http://127.0.0.1:8787 처럼 붙인다. 비밀번호가 남의 서버로 가지 않게 이 컴퓨터 주소만 받는다. */
+const CF_DB_URL = (()=>{
+  const fixed = "https://webiom-cs-db.hangyul052.workers.dev";
+  try{ const u=new URL(new URLSearchParams(location.search).get("cfdb")||""); if(/^(localhost|127\.0\.0\.1)$/.test(u.hostname)) return u.origin; }catch(e){}
+  return fixed;
+})();
 const CLOUD_PATH = {faq:"faq", product:"products", phone:"phone"};
 const authGate = document.getElementById("authGate");
 const authForm = document.getElementById("authForm");
@@ -7542,8 +7549,8 @@ async function startCloud(user){
 async function initFirebaseApp(){
   FBX.clientId=getClientId(); setCloudStatus("연결 준비","");
   try{
-    const base=`https://www.gstatic.com/firebasejs/${FIREBASE_SDK_VERSION}`;
-    const [appMod,authMod,dbMod]=await Promise.all([import(base+"/firebase-app.js"),import(base+"/firebase-auth.js"),import(base+"/firebase-database.js")]);
+    const cfdb=await import(CF_DB_URL+"/cfdb.js");   /* Firebase app·auth·database 모듈과 같은 이름의 함수가 한 모듈에 있다 */
+    const [appMod,authMod,dbMod]=[cfdb,cfdb,cfdb];
     FBX.api={...dbMod}; FBX.app=appMod.initializeApp(FIREBASE_CONFIG); FBX.auth=authMod.getAuth(FBX.app); FBX.authSignOut=()=>authMod.signOut(FBX.auth); FBX.db=dbMod.getDatabase(FBX.app);
     await authMod.setPersistence(FBX.auth,authMod.browserLocalPersistence);
     if(logoutBtn) logoutBtn.addEventListener("click",logoutApp);
