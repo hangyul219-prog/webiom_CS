@@ -12324,13 +12324,13 @@ document.getElementById("vocTemplateBtn").addEventListener("click",async e=>{
 const FIELDS=[["date","반품일"],["no","반품번호"],["courier","택배사"],["seller","판매처"],["orderNo","주문번호"],["retTrack","반품운송장"],["orgTrack","원송장"],["customer","고객명"],["product","상품명"],["qty","반품수량"],["memo","반품메모"],["result","처리결과"]];
 const ALIAS={date:["반품일","반품일자"],no:["반품번호","반품번","번호"],courier:["택배사"],seller:["판매처","판매채널"],orderNo:["주문번호"],retTrack:["반품운송장","반품송장"],orgTrack:["원송장","원운송장"],customer:["고객명"],product:["상품명","제품명"],qty:["반품수량","수량"],memo:["반품메모","메모"],result:["처리결과","처리내역","처리상태","처리","상태","비고"]};
 const DONE_TEXT="환불승인완료",NONE="(판매처 없음)";
-/* 처리결과가 이 문구로 시작하면(뒤에 사유가 붙어도) 아직 미처리로 본다. 그 밖의 처리결과는 모두 처리완료.
-   '확인중'은 사유에 '完'이 있어도 미처리, '홈쇼핑 매입가 비용처리 예정'은 '完'이 붙으면 끝난 것이다. */
-const PENDING=["확인중","홈쇼핑 매입가 비용처리 예정"],nos=s=>String(s||"").replace(/\s/g,"");
-/* '매입가'가 빠지거나 띄어쓰기가 달라도('홈쇼핑 비용처리 예정') '비용처리 예정'이면 미처리 */
-const isPending=r=>nos(r).startsWith(nos(PENDING[0]))||(nos(r).includes("비용처리예정")&&!/完/.test(r));
+/* 처리결과가 '확인중'으로 시작하면(뒤에 사유가 붙어도, '完'이 있어도) 미처리.
+   '예정'·'요청'이 들어간 처리결과(비용처리 예정, 샘플활용 예정, 사고 접수 요청, 반출요청 …)도 '完'·'완료'가 붙기 전까지는 미처리. 그 밖의 처리결과는 모두 처리완료. */
+const PENDING=["확인중","예정","요청"],nos=s=>String(s||"").replace(/\s/g,"");
+const isPending=r=>nos(r).startsWith(nos(PENDING[0]))||(/예정|요청/.test(r)&&!/完|완료/.test(r));
 const isDone=r=>!!String(r||"").trim()&&!isPending(r);
-console.assert(!isDone("확인중")&&!isDone("확인중 - 고객 회신 대기")&&!isDone("확인중 - 사후 이의제기 접수 完(1111)")&&!isDone("홈쇼핑 매입가 비용처리 예정")&&isDone("홈쇼핑 매입가 비용처리 예정 - 完")&&isDone("쩐내 클레임")&&isDone("홈쇼핑 매입가 비용처리 완료 (25,000원)")&&!isDone("홈쇼핑 비용처리 예정")&&!isDone("홈쇼핑 매입가 비용처리예정 - 회신 대기")&&isDone("홈쇼핑 비용처리 예정 完")&&!isDone(""),"미처리 문구 자가 점검 실패");
+console.assert(!isDone("확인중")&&!isDone("확인중 - 고객 회신 대기")&&!isDone("확인중 - 사후 이의제기 접수 完(1111)")&&!isDone("홈쇼핑 매입가 비용처리 예정")&&isDone("홈쇼핑 매입가 비용처리 예정 - 完")&&isDone("쩐내 클레임")&&isDone("홈쇼핑 매입가 비용처리 완료 (25,000원)")&&!isDone("홈쇼핑 비용처리 예정")&&!isDone("홈쇼핑 매입가 비용처리예정 - 회신 대기")&&isDone("홈쇼핑 비용처리 예정 完")&&!isDone("")
+  &&!isDone("샘플활용예정")&&!isDone("배송 중 파손 / 샘플활용 예정")&&!isDone("파손입고건 / 1105 사고 접수 요청")&&!isDone("1개 개봉분 입금확인 /  개봉분 반출요청")&&isDone("처리완료 - 전체 반출요청")&&isDone("샘플활용 예정 - 完")&&isDone("새상품 교환 예정 - 6/29 새상품 입고확인 완료")&&isDone("환불승인완료"),"미처리 문구 자가 점검 실패");
 /* 사방넷 반품처리를 하지 않는 홈쇼핑 판매처(2026-11-19 확정 목록). 이름이 정확히 같을 때만(띄어쓰기 무시). 그 밖의 판매처는 사방넷 버튼이 나온다. */
 const HOMESHOP_LIST=["CJ홈쇼핑_CJ직배","CJ홈쇼핑_한진직배","GS홈쇼핑_한진직배","KT알파쇼핑_CJ직배","NS홈쇼핑_CJ직배","SK스토어_CJ직배","롯데홈쇼핑_CJ직배","쇼핑엔티_CJ직배","신세계쇼핑_CJ직배","현대홈쇼핑_롯데직배","홈앤쇼핑_CJ직배"];
 const HOMESHOP_SET=new Set(HOMESHOP_LIST.map(s=>nos(s).toUpperCase()));
@@ -14691,7 +14691,7 @@ function draw(){
       <div class="h-foot">${R?(R.mAged?`<span class="v-pill t-red">${R.aging}일 넘음 ${num(R.mAged)}건</span> `:"급한 반품 없음 · ")+`이번 달 반품 ${num(R.month)}건`:"불러오는 중…"}</div>
       <div class="h-cap">${Number(today.slice(5,7))}월 날짜별 반품 건수</div><div class="h-chart" style="grid-template-columns:repeat(${days.length||1},minmax(0,1fr))" role="img" aria-label="이번 달 날짜별 반품 건수">${days.map(([d,n],k)=>{const dd=Number(d.slice(8)),lab=d===today?"오늘":(days.length<=10||dd===1||dd%7===1?dd+"일":"");/* 날이 많으면 1·8·15·22·29일과 오늘만 적어 겹치지 않게 */return `<div class="h-bar${d===today?" today":""}${n&&n===max?" max":""}" title="${d.slice(5).replace("-","/")} 반품 ${n}건"><s>${n&&(days.length<=15||d===today||n===max)?n:""}</s><span><i style="height:${n?Math.max(4,Math.round(n/max*100)):0}%;--i:${k}"></i></span><em>${lab}</em></div>`;}).join("")}</div>`,"이번 달 반품 미처리 보기")}
     ${tile(R&&R.sb?"h-hot":"","sb",`<span>사방넷 반품처리</span><b data-n="${R?R.sb:""}">${num(R&&R.sb)}<small>건 남음</small></b><div class="h-foot">처리완료 중 · 홈쇼핑 제외</div>`,"사방넷 반품처리 안 한 건 보기")}
-    ${tile("","pend",`<span>확인중 · 비용처리 예정</span><b data-n="${R?R.pending:""}">${num(R&&R.pending)}<small>건</small></b><div class="h-foot">사유 확인이 필요한 반품</div>`,"확인중 반품 보기")}
+    ${tile("","pend",`<span>확인중 · 예정·요청</span><b data-n="${R?R.pending:""}">${num(R&&R.pending)}<small>건</small></b><div class="h-foot">사유 확인이 필요한 반품</div>`,"확인중 반품 보기")}
     ${tile("h-wide","voc",`<span>이번 달 VOC</span><b data-n="${vMonth?vMonth.length:""}">${num(vMonth&&vMonth.length)}<small>건</small></b><div class="h-foot">${voc?`오늘 접수 ${num(vToday)}건 · ${vMajor?`<span class="v-pill t-red">중대클레임 ${num(vMajor)}건</span>`:"중대클레임 없음"}`:"불러오는 중…"}</div>`,"VOC 열기")}
     ${tile("h-full","",`<span>이번 달 최근 등록한 VOC</span>${recent.length?`<div class="h-list">${recent.map(it=>`<button type="button" data-act="vocItem" data-v="${esc(it.id)}"><span class="h-meta">${esc(it.code||"")}</span><span class="h-nm">${esc([it.catL,it.catS].filter(Boolean).join(" › ")||"분류 없음")}${(it.products||[])[0]?` · ${esc(it.products[0])}`:""}</span>${it.major?'<span class="v-pill t-red">중대</span>':""}<span class="h-meta">${esc(String(it.receivedAt||"").slice(5).replace("-","/"))}</span></button>`).join("")}</div>`:`<div class="h-empty">${voc?"이번 달 등록된 VOC가 없습니다.":"불러오는 중…"}</div>`}`)}
   </section></div>`;
@@ -15626,7 +15626,7 @@ const page=()=>+(root.dataset.page||0);
 const txt=el=>{const n=el&&[...el.childNodes].find(x=>x.nodeType===3&&x.nodeValue.trim());return n?n.nodeValue.trim():"";};
 /* 카드 이름표: 홈은 누르면 가는 곳(data-act), 매출·운영통계는 카드 제목 */
 const keyOf=(el,p)=>el.classList.contains("dp-strip")?p+":핵심 지표":el.classList.contains("dp-sums")?"h:sums":p?p+":"+txt(el.querySelector(".dp-th>span")):"h:"+(el.dataset.act||(el.classList.contains("h-todo")?"todo":"")||txt(el.querySelector(":scope>span")));
-const label=k=>k.startsWith("pin:")?label(k.slice(4)):k.startsWith("h:")?({ret:"이번 달 반품 미처리",sb:"사방넷 반품처리",pend:"확인중 · 비용처리 예정",voc:"이번 달 VOC",todo:"할 일",sums:"매출·운영 요약"}[k.slice(2)]||k.slice(2)):k.slice(2);
+const label=k=>k.startsWith("pin:")?label(k.slice(4)):k.startsWith("h:")?({ret:"이번 달 반품 미처리",sb:"사방넷 반품처리",pend:"확인중 · 예정·요청",voc:"이번 달 VOC",todo:"할 일",sums:"매출·운영 요약"}[k.slice(2)]||k.slice(2)):k.slice(2);
 /* ---------- 저장: 이 브라우저 + 서버(아이디별) ---------- */
 const LS="wbcs.homeLayout",EMPTY=()=>({g0:[],g1:[],g2:[],r0:[],r1:[],r2:[],o0:[],o1:[],o2:[],h0:[],h1:[],h2:[],pin:[]});   /* g: 격자 "카드=넓이,높이"를 순서대로, h: 숨김, pin: 홈에 꺼낸 카드, r·o: 예전 배치(격자로 옮긴다) */
 let L=EMPTY(),loadedFor=null,saveT=0,saved=0;
